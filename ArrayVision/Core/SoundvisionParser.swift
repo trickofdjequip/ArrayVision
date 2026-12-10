@@ -1,0 +1,808 @@
+import Foundation
+import simd
+
+struct SoundvisionParser {
+    static func parse(data: Data,
+                      fileName: String,
+                      modifiedAt: Date? = nil) throws -> ProjectDocument {
+        let xmlData = try SoundvisionCrypto.decryptedXML(from: data)
+        let root = try XMLTreeBuilder.parse(data: xmlData)
+        guard root.name == "project" else { throw ParserError.notAProject }
+
+        var warnings: [String] = []
+        let projectName = (fileName as NSString).deletingPathExtension
+        let version = root.first("version")?.attributes["marketing"] ?? root.firstText("version")
+
+        var meshes: [VenueMesh] = []
+        var meshCounter = 0
+        if let scene = root.first("scene"), let children = scene.first("children") {
+            var groupColorIndex: [String: Int] = [:]
+            var nextColorIndex = 0
+            for child in children.children {
+                parseSceneNode(child,
+                               inheritedGroup: nil,
+                               meshes: &meshes,
+                               meshCounter: &meshCounter,
+                               groupColorIndex: &groupColorIndex,
+                               nextColorIndex: &nextColorIndex,
+                               warnings: &warnings)
+            }
+        }
+
+        var rigs: [Rig] = []
+        let amplifierLinks = parseAmplifierLinks(root)
+        if let physical = root.first("physical_configuration"),
+           let groups = physical.first("children") {
+            var groupColorIndex: [String: Int] = [:]
+            var nextColorIndex = 0
+            for group in groups.children where group.name == "group" {
+                parsePhysicalGroup(group,
+                                   parentName: nil,
+                                   rigs: &rigs,
+                                   groupColorIndex: &groupColorIndex,
+                                   nextColorIndex: &nextColorIndex,
+                                   amplifierLinks: amplifierLinks,
+                                   warnings: &warnings)
+            }
+        }
+
+        if rigs.isEmpty && meshes.isEmpty {
+            throw ParserError.nothingToRead("В проекте Soundvision не найден ни зал, ни громкоговорители.")
+        }
+
+        return ProjectDocument(id: UUID(),
+                               name: projectName.isEmpty ? "Soundvision" : projectName,
+                               sourceFileName: fileName,
+                               format: .soundvision,
+                               importedAt: Date(),
+                               modifiedAt: modifiedAt,
+                               author: nil,
+                               comment: nil,
+                               appVersion: version,
+                               rigs: rigs,
+                               venue: meshes,
+                               warnings: warnings)
+    }
+
+    // MARK: - Scene
+
+    private static func parseSceneNode(_ node: XMLNode,
+                                       inheritedGroup: String?,
+                                       meshes: inout [VenueMesh],
+                                       meshCounter: inout Int,
+                                       groupColorIndex: inout [String: Int],
+                                       nextColorIndex: inout Int,
+                                       warnings: inout [String]) {
+        switch node.name {
+        case "group":
+            let name = node.firstText("name") ?? "Зал"
+            let group = inheritedGroup.map { "\($0) / \(name)" } ?? name
+            if groupColorIndex[group] == nil {
+                groupColorIndex[group] = nextColorIndex
+                nextColorIndex += 1
+            }
+            guard let children = node.first("children") else { return }
+            for child in children.children {
+                parseSceneNode(child,
+                               inheritedGroup: group,
+                               meshes: &meshes,
+                               meshCounter: &meshCounter,
+                               groupColorIndex: &groupColorIndex,
+                               nextColorIndex: &nextColorIndex,
+                               warnings: &warnings)
+            }
+
+        case "surface":
+            guard isVisible(node) else { return }
+            guard let mesh = surfaceMesh(node,
+                                         group: inheritedGroup ?? "Зал",
+                                         counter: meshCounter) else { return }
+            meshes.append(mesh)
+            meshCounter += 1
+
+        case "balcony":
+            guard isVisible(node) else { return }
+            let group = inheritedGroup ?? "Зал"
+            if let mesh = balconyMesh(node,
+                                      group: group,
+                                      counter: meshCounter,
+                                      warnings: &warnings) {
+                meshes.append(mesh)
+                meshCounter += 1
+            }
+
+        case "revolution":
+            guard isVisible(node) else { return }
+            let group = inheritedGroup ?? "Зал"
+            if let mesh = revolutionMesh(node,
+                                         group: group,
+                                         counter: meshCounter,
+                                         warnings: &warnings) {
+                meshes.append(mesh)
+                meshCounter += 1
+            }
+
+        default:
+            // Some scene containers group objects without a <children> wrapper.
+            if let children = node.first("children") {
+                for child in children.children {
+                    parseSceneNode(child,
+                                   inheritedGroup: inheritedGroup,
+                                   meshes: &meshes,
+                                   meshCounter: &meshCounter,
+                                   groupColorIndex: &groupColorIndex,
+                                   nextColorIndex: &nextColorIndex,
+                                   warnings: &warnings)
+                }
+            }
+        }
+    }
+
+    private static func isVisible(_ node: XMLNode) -> Bool {
+        // In Soundvision, <enabled> often controls acoustic/calculation use,
+        // not visibility. Many visible room surfaces have enabled = 0.
+        // <visible> hides a surface, but a surface can also be an active
+        // audience area: Soundvision still draws it even when the raw surface
+        // object is marked invisible (common for imported CAD venue geometry).
+        if let visible = node.first("visible")?.boolValue, !visible {
+            if node.name == "surface",
+               let audience = node.first("audience"),
+               audience.first("visible")?.boolValue == true,
+               audience.first("enabled")?.boolValue != false {
+                // Audience area is active - keep the surface.
+            } else {
+                return false
+            }
+        }
+        if let disabled = node.first("disabled")?.boolValue, disabled { return false }
+        return true
+    }
+
+    private static func surfaceMesh(_ node: XMLNode, group: String, counter: Int) -> VenueMesh? {
+        guard let pointsNode = node.first("points") else { return nil }
+        var points: [ScenePoint] = []
+        for pointNode in pointsNode.all("point") {
+            if let position = pointNode.first("position")?.point() {
+                points.append(position)
+            }
+        }
+        guard points.count >= 3 else { return nil }
+        let triangles = PolygonTriangulator.triangulate(points)
+        guard !triangles.isEmpty else { return nil }
+        return VenueMesh(id: "sv-\(counter)",
+                         name: node.firstText("name") ?? "Поверхность",
+                         group: group,
+                         kind: .surface,
+                         points: points,
+                         triangles: triangles,
+                         color: nil,
+                         enabled: true)
+    }
+
+    // MARK: - Balcony
+
+    private static func balconyMesh(_ node: XMLNode,
+                                    group: String,
+                                    counter: Int,
+                                    warnings: inout [String]) -> VenueMesh? {
+        guard let profile = profilePoints(node) else { return nil }
+        guard profile.count >= 2 else { return nil }
+
+        let frontWidth = node.first("front_width")?.doubleValue ?? 0
+        let rearWidth = node.first("rear_width")?.doubleValue ?? frontWidth
+        let discretization = max(1, node.first("discretization")?.intValue ?? 1)
+        let (angle, translation) = initTransform(node)
+
+        let d0 = profile[0].x
+        let d1 = profile[profile.count - 1].x
+        let depthSpan = d1 - d0
+        let widthDelta = rearWidth - frontWidth
+        let eps = 1e-9
+
+        var curved = discretization > 1 && abs(widthDelta) > eps && abs(depthSpan) > eps
+        var totalAngle = 0.0
+        var baseRadius = 0.0
+
+        if curved {
+            let sinHalf = widthDelta / (2 * depthSpan)
+            if abs(sinHalf) > 1 + 1e-7 {
+                warnings.append("Балкон «\(node.firstText("name") ?? "")» имеет некорректную геометрию.")
+                return nil
+            }
+            let clamped = min(1, max(-1, sinHalf))
+            totalAngle = 2 * asin(clamped)
+            if abs(clamped) < eps {
+                curved = false
+            } else {
+                baseRadius = frontWidth / (2 * sinHalf)
+            }
+        }
+
+        func localPoint(depth: Double, height: Double, j: Int) -> SIMD3<Double> {
+            let t = Double(j) / Double(discretization)
+            if curved {
+                let theta = -totalAngle / 2 + totalAngle * t
+                // Soundvision profiles use absolute depth from the object
+                // origin. Upper tiers often start at depth > 0, so the whole
+                // arc is shifted outward by d0 while keeping chord widths.
+                let radius = baseRadius + (depth - d0)
+                return SIMD3(radius * sin(theta), height, radius * cos(theta) - baseRadius + d0)
+            } else {
+                let u: Double
+                if abs(depthSpan) > eps { u = (depth - d0) / depthSpan } else { u = 0 }
+                let width = frontWidth + (rearWidth - frontWidth) * u
+                return SIMD3(-width / 2 + width * t, height, depth)
+            }
+        }
+
+        var points: [ScenePoint] = []
+        var triangles: [Int] = []
+
+        func addQuad(_ internalPoints: [SIMD3<Double>]) {
+            let start = points.count
+            for p in internalPoints {
+                points.append(ScenePoint(applyInternalTransform(p, angle: angle, translation: translation)))
+            }
+            triangles.append(contentsOf: [start, start + 1, start + 2,
+                                          start, start + 2, start + 3])
+        }
+
+        for profileIndex in 0..<(profile.count - 1) {
+            let a = profile[profileIndex]
+            let b = profile[profileIndex + 1]
+            for segment in 0..<discretization {
+                addQuad([
+                    localPoint(depth: a.x, height: a.y, j: segment),
+                    localPoint(depth: b.x, height: b.y, j: segment),
+                    localPoint(depth: b.x, height: b.y, j: segment + 1),
+                    localPoint(depth: a.x, height: a.y, j: segment + 1)
+                ])
+            }
+        }
+
+        guard !triangles.isEmpty else { return nil }
+        return VenueMesh(id: "sv-\(counter)",
+                         name: node.firstText("name") ?? "Балкон",
+                         group: group,
+                         kind: .balcony,
+                         points: points,
+                         triangles: triangles,
+                         color: nil,
+                         enabled: true)
+    }
+
+    // MARK: - Revolution
+
+    private static func revolutionMesh(_ node: XMLNode,
+                                       group: String,
+                                       counter: Int,
+                                       warnings: inout [String]) -> VenueMesh? {
+        guard let profile = profilePoints(node) else { return nil }
+        guard profile.count >= 2 else { return nil }
+
+        let circular = (node.first("circular_cone")?.intValue ?? 0) == 1
+        guard let describedAngle = node.first("angle")?.doubleValue else { return nil }
+        let discretization = max(1, node.first("discretization")?.intValue ?? 1)
+
+        var perpendicularScale = 1.0
+        if !circular {
+            guard let length = node.first("length")?.doubleValue else { return nil }
+            var referenceDepth = profile[profile.count - 1].x
+            if abs(referenceDepth) < 1e-12 {
+                referenceDepth = profile.map { abs($0.x) }.max() ?? 0
+            }
+            guard abs(referenceDepth) >= 1e-12 else { return nil }
+            perpendicularScale = length / referenceDepth
+        }
+
+        let totalAngle = describedAngle * .pi / 180
+        let startAngle = -totalAngle / 2
+        let (angle, translation) = initTransform(node)
+
+        func localPoint(depth: Double, height: Double, j: Int) -> SIMD3<Double> {
+            let theta = startAngle + totalAngle * (Double(j) / Double(discretization))
+            let x = depth * perpendicularScale * sin(theta)
+            let z = depth * cos(theta)
+            return SIMD3(x, height, z)
+        }
+
+        var points: [ScenePoint] = []
+        var triangles: [Int] = []
+
+        func addQuad(_ internalPoints: [SIMD3<Double>]) {
+            let start = points.count
+            for p in internalPoints {
+                points.append(ScenePoint(applyInternalTransform(p, angle: angle, translation: translation)))
+            }
+            triangles.append(contentsOf: [start, start + 1, start + 2,
+                                          start, start + 2, start + 3])
+        }
+
+        for profileIndex in 0..<(profile.count - 1) {
+            let a = profile[profileIndex]
+            let b = profile[profileIndex + 1]
+            for segment in 0..<discretization {
+                addQuad([
+                    localPoint(depth: a.x, height: a.y, j: segment),
+                    localPoint(depth: b.x, height: b.y, j: segment),
+                    localPoint(depth: b.x, height: b.y, j: segment + 1),
+                    localPoint(depth: a.x, height: a.y, j: segment + 1)
+                ])
+            }
+        }
+
+        guard !triangles.isEmpty else { return nil }
+        return VenueMesh(id: "sv-\(counter)",
+                         name: node.firstText("name") ?? "Тело вращения",
+                         group: group,
+                         kind: .revolution,
+                         points: points,
+                         triangles: triangles,
+                         color: nil,
+                         enabled: true)
+    }
+
+    // MARK: - Scene helpers
+
+    private static func profilePoints(_ node: XMLNode) -> [SIMD2<Double>]? {
+        guard let pointsNode = node.first("points") else { return nil }
+        let coordinateSystem = node.first("coordinate_system")?.intValue ?? 1
+        let observer = node.first("observer")?.numbers() ?? [0, 0]
+        let observerDepth = observer.count > 0 ? observer[0] : 0
+        let observerHeight = observer.count > 1 ? observer[1] : 0
+
+        var result: [SIMD2<Double>] = []
+        for pointNode in pointsNode.all("point") {
+            guard let position = pointNode.first("position") else { continue }
+            let values = position.numbers()
+            guard values.count >= 2 else { continue }
+            if coordinateSystem == 2 {
+                let angle = values[0] * .pi / 180
+                let distance = values[1]
+                result.append(SIMD2(observerDepth + distance * cos(angle),
+                                    observerHeight + distance * sin(angle)))
+            } else {
+                result.append(SIMD2(values[0], values[1]))
+            }
+        }
+        return result
+    }
+
+    private static func initTransform(_ node: XMLNode) -> (Double, SIMD3<Double>) {
+        let angle = node.first("init_angle")?.doubleValue ?? 0
+        let values = node.first("init_position")?.numbers() ?? []
+        var translation = SIMD3<Double>(0, 0, 0)
+        if values.count > 0 { translation.x = values[0] }
+        if values.count > 1 { translation.y = values[1] }
+        if values.count > 2 { translation.z = values[2] }
+        return (angle, translation)
+    }
+
+    private static func applyInternalTransform(_ point: SIMD3<Double>,
+                                               angle: Double,
+                                               translation: SIMD3<Double>) -> SIMD3<Double> {
+        let radians = angle * .pi / 180
+        let c = cos(radians)
+        let s = sin(radians)
+        return SIMD3(point.x * c + point.z * s + translation.x,
+                     point.y + translation.y,
+                     -point.x * s + point.z * c + translation.z)
+    }
+
+    // MARK: - Loudspeakers
+
+    private struct AmplifierLink {
+        var amplifierName: String
+        var channel: Int
+        var channelName: String?
+        var indices: [Int]
+    }
+
+    private static func parseAmplifierLinks(_ root: XMLNode) -> [String: [AmplifierLink]] {
+        guard let units = root.first("physical_configuration")?
+            .first("amplification")?
+            .first("units") else {
+            return [:]
+        }
+
+        var result: [String: [AmplifierLink]] = [:]
+        for unit in units.all("unit") {
+            let model = unit.firstText("model") ?? "Amp"
+            let ip = unit.firstText("ip")
+            let name = ip.flatMap { $0.isEmpty ? nil : "\(model) \($0)" } ?? model
+            var offset = 0
+
+            for channelSet in unit.all("channelSet") {
+                let firstOutput = channelSet.first("firstOutput")?.intValue ?? offset
+                let preset = channelSet.firstText("preset")
+                var indices: [Int] = []
+                var uid: String?
+
+                for slot in channelSet.all("slot") {
+                    for source in slot.all("source") {
+                        if uid == nil { uid = source.firstText("uid") }
+                        if let text = source.firstText("indices") {
+                            indices.append(contentsOf: text
+                                .split(whereSeparator: { $0 == " " || $0 == "," || $0 == "\t" })
+                                .compactMap { Int($0) })
+                        }
+                    }
+                }
+
+                if let uid, !indices.isEmpty {
+                    result[uid, default: []].append(AmplifierLink(amplifierName: name,
+                                                                  channel: firstOutput + 1,
+                                                                  channelName: preset,
+                                                                  indices: indices))
+                }
+                offset += 2
+            }
+        }
+        return result
+    }
+
+    private static func parsePhysicalGroup(_ group: XMLNode,
+                                           parentName: String?,
+                                           rigs: inout [Rig],
+                                           groupColorIndex: inout [String: Int],
+                                           nextColorIndex: inout Int,
+                                           amplifierLinks: [String: [AmplifierLink]],
+                                           warnings: inout [String]) {
+        let name = group.firstText("name") ?? "Группа"
+        let fullName = parentName.map { "\($0) / \(name)" } ?? name
+        let colorIndex: Int
+        if let existing = groupColorIndex[fullName] {
+            colorIndex = existing
+        } else {
+            colorIndex = nextColorIndex
+            groupColorIndex[fullName] = nextColorIndex
+            nextColorIndex += 1
+        }
+
+        guard let children = group.first("children") else { return }
+        for child in children.children {
+            switch child.name {
+            case "cluster":
+                if let rig = clusterRig(child,
+                                        group: fullName,
+                                        colorIndex: colorIndex,
+                                        amplifierLinks: amplifierLinks[child.firstText("uid") ?? ""] ?? []) {
+                    rigs.append(rig)
+                }
+            case "group":
+                parsePhysicalGroup(child,
+                                   parentName: fullName,
+                                   rigs: &rigs,
+                                   groupColorIndex: &groupColorIndex,
+                                   nextColorIndex: &nextColorIndex,
+                                   amplifierLinks: amplifierLinks,
+                                   warnings: &warnings)
+            default:
+                continue
+            }
+        }
+    }
+
+    private static func clusterRig(_ cluster: XMLNode,
+                                   group: String,
+                                   colorIndex: Int,
+                                   amplifierLinks: [AmplifierLink]) -> Rig? {
+        guard let elementsNode = cluster.first("elements") else { return nil }
+        let allElements = elementsNode.children
+        let enclosureIndices = allElements.indices.filter { allElements[$0].name == "enclosure" }
+        guard !enclosureIndices.isEmpty else { return nil }
+
+        let position = cluster.first("position")?.point() ?? .zero
+        let orientation = cluster.first("orientation")?.numbers() ?? [0, 0, 0]
+        let tilt = orientation.count > 0 ? orientation[0] : 0
+        let pan = orientation.count > 1 ? orientation[1] : 0
+        let roll = orientation.count > 2 ? orientation[2] : 0
+
+        var interAngles: [Double?] = []
+        if let anglesNode = cluster.first("inter_angles") {
+            for angleNode in anglesNode.all("angle") {
+                interAngles.append(angleNode.doubleValue)
+            }
+        }
+
+        let configuration = cluster.firstText("configuration") ?? ""
+        let isFlown = configuration.contains("flown") || configuration.contains("hang")
+        let mounting = configuration.contains("stack") ? "На полу" : (isFlown ? "Подвес" : nil)
+
+        var elements: [SpeakerElement] = []
+        var cursor = position.simd
+        var cumulativeSplay = 0.0
+        var index = 0
+
+        for elementIndex in enclosureIndices {
+            let element = allElements[elementIndex]
+            let model = element.firstText("model") ?? cluster.firstText("model") ?? "—"
+            let size = SpeakerBoxDatabase.size(for: model)
+
+            var splay: Double?
+            if elementIndex > 0, elementIndex < interAngles.count,
+               let value = interAngles[elementIndex] {
+                cumulativeSplay += value
+                if index > 0 {
+                    splay = value
+                }
+            }
+
+            let elementTilt = tilt + cumulativeSplay
+            let quaternion = orientationQuaternion(pan: pan, tilt: elementTilt, roll: roll)
+            let stepDirection = quaternion.act(SIMD3<Double>(0, isFlown ? -1 : 1, 0))
+            let center = cursor + stepDirection * (size.height / 2)
+            cursor += stepDirection * size.height
+
+            elements.append(SpeakerElement(id: "\(group)-\(index)",
+                                           index: index + 1,
+                                           model: model,
+                                           position: ScenePoint(center),
+                                           nativePosition: nil,
+                                           pan: pan,
+                                           tilt: elementTilt,
+                                           roll: roll,
+                                           nativeTilt: elementTilt,
+                                           splay: splay,
+                                           cumulativeTilt: elementTilt,
+                                           delayMs: nil,
+                                           levelDB: nil,
+                                           muted: false,
+                                           positionIsEstimated: true,
+                                           amplifierName: nil,
+                                           amplifierModel: nil,
+                                           amplifierChannel: nil,
+                                           channelName: nil,
+                                           linkedTo: nil))
+            index += 1
+        }
+
+        for link in amplifierLinks {
+            for rawIndex in link.indices {
+                guard rawIndex >= 0, rawIndex < elements.count else { continue }
+                elements[rawIndex].amplifierName = link.amplifierName
+                elements[rawIndex].amplifierChannel = link.channel
+                elements[rawIndex].channelName = link.channelName
+            }
+        }
+
+        let model = cluster.firstText("model") ?? elements.first?.model ?? "—"
+        let kind: String
+        if elements.count > 1 {
+            kind = SpeakerBoxDatabase.isSubwoofer(model) ? "Сабуферная группа" : "Линейный массив"
+        } else {
+            kind = SpeakerBoxDatabase.isSubwoofer(model) ? "Сабуфер" : "Точечный источник"
+        }
+
+        let uid = cluster.firstText("uid")
+        let rigID = uid ?? "\(group)-\(cluster.firstText("name") ?? UUID().uuidString)"
+
+        // Soundvision UI coordinates: X = -internalX, Y = internalZ, Z = internalY.
+        let nativePosition = ScenePoint(x: -position.x, y: position.z, z: position.y)
+
+        var notes: [String] = []
+        if cumulativeSplay > 0.0001 {
+            notes.append("Суммарный сплей: \(Format.number(cumulativeSplay))°")
+        }
+        if let acoustics = cluster.first("acoustics") {
+            if let delay = acoustics.first("delay")?.doubleValue, abs(delay) > 0.0000001 {
+                notes.append("Задержка: \(Format.number(delay * 1000)) мс")
+            }
+            if let gain = acoustics.first("gain")?.doubleValue, abs(gain) > 0.0000001 {
+                notes.append("Уровень: \(Format.number(gain)) дБ")
+            }
+        }
+        if elements.contains(where: { $0.positionIsEstimated }) {
+            notes.append("Позиции кабинетов рассчитаны приблизительно: Soundvision хранит позицию кластера и углы.")
+        }
+
+        let rigging = soundvisionRigging(cluster: cluster, elementsNode: elementsNode)
+
+        return Rig(id: rigID,
+                   name: cluster.firstText("name") ?? "Массив",
+                   group: group,
+                   model: model,
+                   kind: kind,
+                   mounting: mounting,
+                   position: ScenePoint(position.simd),
+                   nativePosition: nativePosition,
+                   pan: pan,
+                   tilt: tilt,
+                   roll: roll,
+                   nativeTilt: tilt,
+                   nominalDispersion: nil,
+                   colorIndex: colorIndex,
+                   elements: elements,
+                   notes: notes,
+                   rigging: rigging)
+    }
+
+    private static func soundvisionRigging(cluster: XMLNode,
+                                           elementsNode: XMLNode) -> RiggingInfo? {
+        guard let node = elementsNode.children.first(where: { $0.name == "rigging_element" }) else {
+            return nil
+        }
+        let model = node.firstText("model") ?? ""
+        let rawConfiguration = node.firstText("configuration") ?? ""
+        if model.isEmpty && rawConfiguration.isEmpty { return nil }
+
+        let parts = model.split(separator: "_").map(String.init)
+        var frameModel = model
+        var hole: String?
+        var position: String?
+        var inverted = false
+        var barCount: Int?
+
+        if let holeIndex = parts.firstIndex(where: { $0.hasPrefix("Hole") }) {
+            frameModel = parts[..<holeIndex].joined(separator: "_")
+            hole = String(parts[holeIndex].dropFirst(4))
+            var rest = Array(parts[(holeIndex + 1)...])
+            if let last = rest.last, last == "Inv" {
+                inverted = true
+                rest.removeLast()
+            }
+            if !rest.isEmpty {
+                position = rest.joined(separator: " ")
+                    .replacingOccurrences(of: "x", with: "×")
+            }
+        } else if parts.last == "Inv" {
+            inverted = true
+            frameModel = parts.dropLast().joined(separator: "_")
+        }
+
+        if let barPart = parts.first(where: { $0.uppercased().contains("BAR") }) {
+            let prefix = barPart.split(separator: "x").first.map(String.init) ?? ""
+            barCount = Int(prefix)
+        }
+
+        // Soundvision stores both motor pickup points here, including hole 0.
+        // Two motors are listed as two hole numbers (e.g. "0 20").
+        let motors = Array(Set((cluster.first("motor_positions")?.numbers() ?? [])
+            .filter { $0.isFinite && $0 >= 0 }))
+            .sorted()
+
+        // K2-BAR pickup holes are labelled 1...21 in Soundvision, while the
+        // XML stores them 0-based. Kara (M-BUMP) keeps its 0...16 numbering.
+        let isK2 = frameModel.uppercased().contains("K2")
+        let pickupHoles = motors.isEmpty
+            ? nil
+            : motors.map { isK2 ? $0 + 1 : $0 }
+
+        var configuration: String?
+        if !rawConfiguration.isEmpty {
+            if rawConfiguration.hasPrefix("flown") {
+                let rest = rawConfiguration
+                    .dropFirst("flown".count)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
+                    .replacingOccurrences(of: "_", with: " ")
+                configuration = rest.isEmpty ? "Подвес" : "Подвес · \(rest)"
+            } else if rawConfiguration.hasPrefix("stacked") {
+                let rest = rawConfiguration
+                    .dropFirst("stacked".count)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
+                    .replacingOccurrences(of: "_", with: " ")
+                configuration = rest.isEmpty ? "Стек" : "Стек · \(rest)"
+            } else {
+                configuration = rawConfiguration.replacingOccurrences(of: "_", with: " ")
+            }
+        }
+
+        let info = RiggingInfo(frameModel: frameModel.isEmpty ? nil : frameModel,
+                               hole: hole,
+                               framePosition: position,
+                               configuration: configuration,
+                               inverted: inverted,
+                               pickupHoles: pickupHoles,
+                               barCount: barCount)
+        return info.isEmpty ? nil : info
+    }
+
+    private static func orientationQuaternion(pan: Double, tilt: Double, roll: Double) -> simd_quatd {
+        let yaw = simd_quatd(angle: pan * .pi / 180, axis: SIMD3<Double>(0, 1, 0))
+        let pitch = simd_quatd(angle: tilt * .pi / 180, axis: SIMD3<Double>(1, 0, 0))
+        let rollQ = simd_quatd(angle: roll * .pi / 180, axis: SIMD3<Double>(0, 0, 1))
+        return yaw * pitch * rollQ
+    }
+}
+
+// MARK: - Polygon triangulation
+
+enum PolygonTriangulator {
+    /// Ear-clipping triangulation of a planar polygon in 3D.
+    static func triangulate(_ points: [ScenePoint]) -> [Int] {
+        guard points.count >= 3 else { return [] }
+        if points.count == 3 { return [0, 1, 2] }
+        if points.count == 4 { return [0, 1, 2, 0, 2, 3] }
+
+        let normal = newellNormal(points)
+        let length = simd_length(normal)
+        guard length > 1e-9 else { return [] }
+        let unitNormal = normal / length
+
+        // Project onto the dominant plane.
+        let ax = abs(unitNormal.x)
+        let ay = abs(unitNormal.y)
+        let az = abs(unitNormal.z)
+        let projected: [SIMD2<Double>]
+        if az >= ax && az >= ay {
+            projected = points.map { SIMD2($0.x, $0.y) }
+        } else if ay >= ax {
+            projected = points.map { SIMD2($0.x, $0.z) }
+        } else {
+            projected = points.map { SIMD2($0.y, $0.z) }
+        }
+
+        var indices = Array(points.indices)
+        var result: [Int] = []
+        var guardCounter = 0
+
+        while indices.count > 3 && guardCounter < 4096 {
+            guardCounter += 1
+            var earFound = false
+            for i in indices.indices {
+                let count = indices.count
+                let prev = indices[(i - 1 + count) % count]
+                let current = indices[i]
+                let next = indices[(i + 1) % count]
+                let a = projected[prev]
+                let b = projected[current]
+                let c = projected[next]
+                let cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+                if cross <= 1e-12 { continue }
+
+                var containsPoint = false
+                for j in indices where j != prev && j != current && j != next {
+                    if pointInTriangle(projected[j], a, b, c) {
+                        containsPoint = true
+                        break
+                    }
+                }
+                if containsPoint { continue }
+
+                result.append(contentsOf: [prev, current, next])
+                indices.remove(at: i)
+                earFound = true
+                break
+            }
+            if !earFound { break }
+        }
+
+        if indices.count == 3 {
+            result.append(contentsOf: indices)
+        } else {
+            // Fallback: fan triangulation.
+            result.removeAll()
+            for i in 1..<(points.count - 1) {
+                result.append(contentsOf: [0, i, i + 1])
+            }
+        }
+        return result
+    }
+
+    private static func newellNormal(_ points: [ScenePoint]) -> SIMD3<Double> {
+        var normal = SIMD3<Double>(0, 0, 0)
+        for i in points.indices {
+            let current = points[i].simd
+            let next = points[(i + 1) % points.count].simd
+            normal.x += (current.y - next.y) * (current.z + next.z)
+            normal.y += (current.z - next.z) * (current.x + next.x)
+            normal.z += (current.x - next.x) * (current.y + next.y)
+        }
+        return normal
+    }
+
+    private static func pointInTriangle(_ p: SIMD2<Double>,
+                                        _ a: SIMD2<Double>,
+                                        _ b: SIMD2<Double>,
+                                        _ c: SIMD2<Double>) -> Bool {
+        func sign(_ p1: SIMD2<Double>, _ p2: SIMD2<Double>, _ p3: SIMD2<Double>) -> Double {
+            (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y)
+        }
+        let d1 = sign(p, a, b)
+        let d2 = sign(p, b, c)
+        let d3 = sign(p, c, a)
+        let hasNegative = d1 < -1e-12 || d2 < -1e-12 || d3 < -1e-12
+        let hasPositive = d1 > 1e-12 || d2 > 1e-12 || d3 > 1e-12
+        return !(hasNegative && hasPositive)
+    }
+}

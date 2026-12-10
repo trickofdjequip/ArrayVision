@@ -1,0 +1,18 @@
+.DS_Store
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+ArrayVision.xcodeproj/xcuserdata/
+ArrayVision.xcodeproj/project.xcworkspace/xcuserdata/
+
+# Build artifacts / release binaries
+*.ipa
+
+# Local demo projects (used for screenshots only)
+/Demo/
+
+# Project files must never be committed
+*.xmlp
+*.dbpr
+*.xml

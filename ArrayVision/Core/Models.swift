@@ -1,0 +1,386 @@
+import Foundation
+import simd
+
+// MARK: - Project format
+
+enum ProjectFormat: String, Codable, CaseIterable, Sendable {
+    case soundvision
+    case arrayCalc
+
+    var title: String {
+        switch self {
+        case .soundvision: return "Soundvision"
+        case .arrayCalc: return "ArrayCalc"
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .soundvision: return "SV"
+        case .arrayCalc: return "AC"
+        }
+    }
+
+    var fileExtensions: [String] {
+        switch self {
+        case .soundvision: return ["xmlp", "xmls"]
+        case .arrayCalc: return ["dbpr"]
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .soundvision: return "waveform.path"
+        case .arrayCalc: return "cube.transparent"
+        }
+    }
+
+    var coordinateHint: String {
+        switch self {
+        case .soundvision: return "X — поперечная ось, Y — глубина, Z — высота"
+        case .arrayCalc: return "X — глубина, Y — поперечная ось, Z — высота"
+        }
+    }
+}
+
+// MARK: - Geometry primitives
+
+struct ScenePoint: Codable, Hashable, Sendable {
+    var x: Double
+    var y: Double
+    var z: Double
+
+    static let zero = ScenePoint(x: 0, y: 0, z: 0)
+
+    init(x: Double, y: Double, z: Double) {
+        self.x = x
+        self.y = y
+        self.z = z
+    }
+
+    var simd: SIMD3<Double> { SIMD3(x, y, z) }
+
+    init(_ value: SIMD3<Double>) {
+        self.init(x: value.x, y: value.y, z: value.z)
+    }
+
+    static func + (lhs: ScenePoint, rhs: ScenePoint) -> ScenePoint {
+        ScenePoint(x: lhs.x + rhs.x, y: lhs.y + rhs.y, z: lhs.z + rhs.z)
+    }
+
+    static func - (lhs: ScenePoint, rhs: ScenePoint) -> ScenePoint {
+        ScenePoint(x: lhs.x - rhs.x, y: lhs.y - rhs.y, z: lhs.z - rhs.z)
+    }
+
+    func distance(to other: ScenePoint) -> Double {
+        simd_distance(simd, other.simd)
+    }
+}
+
+struct RGBColor: Codable, Hashable, Sendable {
+    var red: Double
+    var green: Double
+    var blue: Double
+
+    var opacityAdjusted: RGBColor {
+        RGBColor(red: min(1, red * 1.1), green: min(1, green * 1.1), blue: min(1, blue * 1.1))
+    }
+}
+
+enum VenueKind: String, Codable, Sendable {
+    case plane
+    case box
+    case surface
+    case balcony
+    case revolution
+    case other
+
+    var title: String {
+        switch self {
+        case .plane: return "Плоскость"
+        case .box: return "Объём"
+        case .surface: return "Поверхность"
+        case .balcony: return "Балкон / зрительская зона"
+        case .revolution: return "Тело вращения"
+        case .other: return "Объект"
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .plane: return "Плоскость"
+        case .box: return "Объём"
+        case .surface: return "Поверхность"
+        case .balcony: return "Балкон"
+        case .revolution: return "Вращение"
+        case .other: return "Объект"
+        }
+    }
+}
+
+struct VenueMesh: Codable, Identifiable, Sendable {
+    var id: String
+    var name: String
+    var group: String
+    var kind: VenueKind
+    /// Vertices in the app's render space (Y is up).
+    var points: [ScenePoint]
+    /// Triangle indices into `points`.
+    var triangles: [Int]
+    var color: RGBColor?
+    var enabled: Bool
+
+    var triangleCount: Int { triangles.count / 3 }
+
+    var bounds: WorldBounds? {
+        WorldBounds(points: points)
+    }
+}
+
+// MARK: - Loudspeakers
+
+struct SpeakerElement: Codable, Identifiable, Sendable {
+    var id: String
+    var index: Int
+    var model: String
+    /// Exact or estimated render-space position (Y is up).
+    var position: ScenePoint?
+    /// Coordinates in the source project's native coordinate system.
+    var nativePosition: ScenePoint?
+    var pan: Double?
+    /// Downward pitch in degrees, used for the 3D orientation.
+    var tilt: Double?
+    var roll: Double?
+    /// The vertical angle as it is presented by the source application.
+    var nativeTilt: Double?
+    /// Splay to the previous element in the array, degrees.
+    var splay: Double?
+    /// Absolute tilt computed from cumulative splay (Soundvision).
+    var cumulativeTilt: Double?
+    var delayMs: Double?
+    var levelDB: Double?
+    var muted: Bool
+    var positionIsEstimated: Bool
+    var amplifierName: String?
+    var amplifierModel: String?
+    var amplifierChannel: Int?
+    var channelName: String?
+    var linkedTo: Int?
+}
+
+struct Rig: Codable, Identifiable, Sendable {
+    var id: String
+    var name: String
+    var group: String
+    var model: String
+    var kind: String
+    var mounting: String?
+    /// Render-space position (Y is up).
+    var position: ScenePoint?
+    /// Coordinates in the source project's native coordinate system.
+    var nativePosition: ScenePoint?
+    var pan: Double?
+    var tilt: Double?
+    var roll: Double?
+    var nativeTilt: Double?
+    var nominalDispersion: Double?
+    var colorIndex: Int
+    var elements: [SpeakerElement]
+    var notes: [String]
+    var rigging: RiggingInfo?
+
+    var speakerCount: Int { elements.count }
+
+    var hasDetailedCoordinates: Bool {
+        elements.contains { $0.nativePosition != nil }
+    }
+}
+
+/// Bumper/flying-frame information. Soundvision stores it in the rigging
+/// element model string; ArrayCalc stores it in the FlyingFrames table.
+struct RiggingInfo: Codable, Hashable, Sendable {
+    // Soundvision
+    var frameModel: String? = nil
+    var hole: String? = nil
+    var framePosition: String? = nil
+    var configuration: String? = nil
+    var inverted: Bool = false
+    var pickupHoles: [Double]? = nil
+    var barCount: Int? = nil
+
+    // ArrayCalc
+    var frameName: String? = nil
+    var frameAngle: Double? = nil
+    var frontHole: Double? = nil
+    var rearHole: Double? = nil
+    var singleHole: Double? = nil
+    var frontPickPosition: Double? = nil
+    var rearPickPosition: Double? = nil
+    var singlePickPosition: Double? = nil
+    var totalWeight: Double? = nil
+    var note: String? = nil
+
+    var isEmpty: Bool {
+        frameModel == nil && frameName == nil && hole == nil &&
+        frameAngle == nil && frontHole == nil && rearHole == nil &&
+        (pickupHoles?.isEmpty ?? true)
+    }
+
+    var isSoundvisionStyle: Bool {
+        frameModel != nil || hole != nil || configuration != nil
+    }
+
+    var holeNumber: Int? {
+        guard let hole, !hole.isEmpty else { return nil }
+        return Int(hole)
+    }
+}
+
+// MARK: - Project document
+
+struct ProjectDocument: Codable, Identifiable, Sendable {
+    var id: UUID
+    var name: String
+    var sourceFileName: String
+    var format: ProjectFormat
+    var importedAt: Date
+    var modifiedAt: Date?
+    var author: String?
+    var comment: String?
+    var appVersion: String?
+    var rigs: [Rig]
+    var venue: [VenueMesh]
+    var warnings: [String]
+
+    var speakerCount: Int { rigs.reduce(0) { $0 + $1.speakerCount } }
+
+    var rigCount: Int { rigs.count }
+
+    var groupNames: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for rig in rigs where !rig.group.isEmpty {
+            if seen.insert(rig.group).inserted { result.append(rig.group) }
+        }
+        return result
+    }
+
+    var worldBounds: WorldBounds? {
+        var points: [ScenePoint] = []
+        for mesh in venue { points.append(contentsOf: mesh.points) }
+        for rig in rigs {
+            if let position = rig.position { points.append(position) }
+            for element in rig.elements {
+                if let position = element.position { points.append(position) }
+            }
+        }
+        return WorldBounds(points: points)
+    }
+
+    func rig(withID id: String) -> Rig? {
+        rigs.first { $0.id == id }
+    }
+}
+
+// MARK: - Bounds
+
+struct WorldBounds {
+    var min: ScenePoint
+    var max: ScenePoint
+
+    init?(points: [ScenePoint]) {
+        let finite = points.filter { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite }
+        guard let first = finite.first else { return nil }
+        var minPoint = first
+        var maxPoint = first
+        for point in finite.dropFirst() {
+            minPoint.x = Swift.min(minPoint.x, point.x)
+            minPoint.y = Swift.min(minPoint.y, point.y)
+            minPoint.z = Swift.min(minPoint.z, point.z)
+            maxPoint.x = Swift.max(maxPoint.x, point.x)
+            maxPoint.y = Swift.max(maxPoint.y, point.y)
+            maxPoint.z = Swift.max(maxPoint.z, point.z)
+        }
+        min = minPoint
+        max = maxPoint
+    }
+
+    var center: ScenePoint {
+        ScenePoint(x: (min.x + max.x) / 2,
+                   y: (min.y + max.y) / 2,
+                   z: (min.z + max.z) / 2)
+    }
+
+    var size: ScenePoint {
+        ScenePoint(x: max.x - min.x, y: max.y - min.y, z: max.z - min.z)
+    }
+
+    var radius: Double {
+        Swift.max(0.5, simd_length(size.simd) / 2)
+    }
+
+    var groundY: Double {
+        Swift.min(0, min.y)
+    }
+
+    func expanded(by margin: Double) -> WorldBounds {
+        var result = self
+        result.min = ScenePoint(x: min.x - margin, y: min.y - margin, z: min.z - margin)
+        result.max = ScenePoint(x: max.x + margin, y: max.y + margin, z: max.z + margin)
+        return result
+    }
+}
+
+// MARK: - Formatting helpers
+
+enum Format {
+    static let ru = Locale(identifier: "ru_RU")
+
+    static func number(_ value: Double, digits: Int = 2) -> String {
+        guard value.isFinite else { return "—" }
+        let threshold = 0.5 / pow(10, Double(digits))
+        let normalized = abs(value) < threshold ? 0 : value
+        return String(format: "%.\(digits)f", locale: Locale(identifier: "en_US_POSIX"), normalized)
+    }
+
+    static func number(_ value: Double?, digits: Int = 2) -> String {
+        guard let value else { return "—" }
+        return number(value, digits: digits)
+    }
+
+    static func coordinate(_ point: ScenePoint?) -> String {
+        guard let point else { return "—" }
+        return "\(number(point.x))  \(number(point.y))  \(number(point.z))"
+    }
+
+    static func angle(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return "—" }
+        return number(value, digits: 2) + "°"
+    }
+
+    static func hole(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return "—" }
+        if abs(value.rounded() - value) < 0.001 {
+            return String(format: "%.0f", locale: Locale(identifier: "en_US_POSIX"), value)
+        }
+        return number(value, digits: 1)
+    }
+
+    static func date(_ date: Date?) -> String {
+        guard let date else { return "—" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ru_RU")
+        formatter.dateFormat = "d MMM yyyy"
+        return formatter.string(from: date)
+    }
+
+    static func plural(_ count: Int, _ one: String, _ few: String, _ many: String) -> String {
+        let value = abs(count) % 100
+        if (11...14).contains(value) { return many }
+        switch value % 10 {
+        case 1: return one
+        case 2...4: return few
+        default: return many
+        }
+    }
+}
