@@ -14,6 +14,7 @@
 		3291D965548300CB1D7AAC6A /* SpeakerListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9B85D3ABC29612EF5755BB5 /* SpeakerListView.swift */; };
 		36CF3B3AD588362F0867E857 /* Scene3DView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBF62F2B4065A1201AB5E6FB /* Scene3DView.swift */; };
 		4D7057E4265A36A8620572AA /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E592884B37CCC34C51AE190 /* Theme.swift */; };
+		531DC0C60957A0439696391A /* SpeakerBoxGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F1CC4E3F3A8A4651BF295E /* SpeakerBoxGeometry.swift */; };
 		54A8C23C1766D63DC259C33E /* XMLNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6789026D669D6E763B084A7B /* XMLNode.swift */; };
 		63A589983ED78B995CAC45E8 /* SpeakerBoxDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693598A78701FDD60477FBC3 /* SpeakerBoxDatabase.swift */; };
 		74879CA65498495DAC1D5CB6 /* VenueListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 410C1E7583CD03FA75B101D3 /* VenueListView.swift */; };
@@ -22,6 +23,7 @@
 		B2322DD4A989BE2070E02A69 /* ProjectStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 793DE11BF61D75352D99B542 /* ProjectStore.swift */; };
 		D7E2B98FF67936A8626BB07B /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 726B6DF4D90E67D0B70CF4EB /* AboutView.swift */; };
 		DA364856327B7CE583755EE7 /* CSVExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2384AD720FCD694F60239FD /* CSVExport.swift */; };
+		DBD393685F7C95EA29BD0D2F /* RiggingFrameDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 750D9F5A94C81B00A621F699 /* RiggingFrameDatabase.swift */; };
 		DF64D89F2DA1C4C476226302 /* ProjectListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07D7C94DE46B802572EC3E6E /* ProjectListView.swift */; };
 		E091075FCF4FBEB5EBCBD86E /* SoundvisionParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68E28A229A2FE7730EAE7CD9 /* SoundvisionParser.swift */; };
 		E0CD0B19A41652F72F45DD8E /* Scene3DTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB6A0765479E305F06E952CA /* Scene3DTab.swift */; };
@@ -52,12 +54,14 @@
 		68E28A229A2FE7730EAE7CD9 /* SoundvisionParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundvisionParser.swift; sourceTree = "<group>"; };
 		693598A78701FDD60477FBC3 /* SpeakerBoxDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakerBoxDatabase.swift; sourceTree = "<group>"; };
 		726B6DF4D90E67D0B70CF4EB /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		750D9F5A94C81B00A621F699 /* RiggingFrameDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RiggingFrameDatabase.swift; sourceTree = "<group>"; };
 		793DE11BF61D75352D99B542 /* ProjectStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectStore.swift; sourceTree = "<group>"; };
 		827260BEAFF5372915CBDD91 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		867258C921E2F16D0749E869 /* Crypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Crypto.swift; sourceTree = "<group>"; };
 		8767F8F77F4450E700DEE379 /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
 		8931D8CB672E8632F8ED447D /* ProjectDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectDetailView.swift; sourceTree = "<group>"; };
 		B56CB5A5538367590D499B40 /* ArrayVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ArrayVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7F1CC4E3F3A8A4651BF295E /* SpeakerBoxGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakerBoxGeometry.swift; sourceTree = "<group>"; };
 		CBF62F2B4065A1201AB5E6FB /* Scene3DView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scene3DView.swift; sourceTree = "<group>"; };
 		CD52470E496B79DDD3D191E2 /* ArrayVisionUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ArrayVisionUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D2384AD720FCD694F60239FD /* CSVExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CSVExport.swift; sourceTree = "<group>"; };
@@ -107,6 +111,7 @@
 				07D7C94DE46B802572EC3E6E /* ProjectListView.swift */,
 				FB6A0765479E305F06E952CA /* Scene3DTab.swift */,
 				CBF62F2B4065A1201AB5E6FB /* Scene3DView.swift */,
+				B7F1CC4E3F3A8A4651BF295E /* SpeakerBoxGeometry.swift */,
 				D9B85D3ABC29612EF5755BB5 /* SpeakerListView.swift */,
 				4E592884B37CCC34C51AE190 /* Theme.swift */,
 				410C1E7583CD03FA75B101D3 /* VenueListView.swift */,
@@ -156,6 +161,7 @@
 				D2384AD720FCD694F60239FD /* CSVExport.swift */,
 				827260BEAFF5372915CBDD91 /* Models.swift */,
 				793DE11BF61D75352D99B542 /* ProjectStore.swift */,
+				750D9F5A94C81B00A621F699 /* RiggingFrameDatabase.swift */,
 				68E28A229A2FE7730EAE7CD9 /* SoundvisionParser.swift */,
 				693598A78701FDD60477FBC3 /* SpeakerBoxDatabase.swift */,
 				6789026D669D6E763B084A7B /* XMLNode.swift */,
@@ -277,10 +283,12 @@
 				9BA62C2512D39CD823B0BF74 /* ProjectDetailView.swift in Sources */,
 				DF64D89F2DA1C4C476226302 /* ProjectListView.swift in Sources */,
 				B2322DD4A989BE2070E02A69 /* ProjectStore.swift in Sources */,
+				DBD393685F7C95EA29BD0D2F /* RiggingFrameDatabase.swift in Sources */,
 				E0CD0B19A41652F72F45DD8E /* Scene3DTab.swift in Sources */,
 				36CF3B3AD588362F0867E857 /* Scene3DView.swift in Sources */,
 				E091075FCF4FBEB5EBCBD86E /* SoundvisionParser.swift in Sources */,
 				63A589983ED78B995CAC45E8 /* SpeakerBoxDatabase.swift in Sources */,
+				531DC0C60957A0439696391A /* SpeakerBoxGeometry.swift in Sources */,
 				3291D965548300CB1D7AAC6A /* SpeakerListView.swift in Sources */,
 				4D7057E4265A36A8620572AA /* Theme.swift in Sources */,
 				74879CA65498495DAC1D5CB6 /* VenueListView.swift in Sources */,

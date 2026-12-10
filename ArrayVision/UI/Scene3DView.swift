@@ -535,6 +535,15 @@ struct Scene3DView: UIViewRepresentable {
                 frontMaterial.emission.intensity = isLight ? 0.04 : 0.08
                 frontMaterial.specular.contents = UIColor(white: 0.2, alpha: 1)
 
+                let frameMaterial = SCNMaterial()
+                frameMaterial.lightingModel = .blinn
+                frameMaterial.diffuse.contents = isLight
+                    ? UIColor(white: 0.52, alpha: 1)
+                    : UIColor(white: 0.62, alpha: 1)
+                frameMaterial.emission.contents = UIColor(white: 0.08, alpha: 1)
+                frameMaterial.emission.intensity = isLight ? 0.05 : 0.12
+                frameMaterial.specular.contents = UIColor(white: 0.45, alpha: 1)
+
                 let aimMaterial = SCNMaterial()
                 aimMaterial.lightingModel = .constant
                 aimMaterial.diffuse.contents = color.withAlphaComponent(isLight ? 0.70 : 0.55)
@@ -557,12 +566,8 @@ struct Scene3DView: UIViewRepresentable {
                     topY = max(topY, position.y)
 
                     let size = SpeakerBoxDatabase.size(for: element.model)
-                    let box = SCNBox(width: size.width,
-                                     height: size.height,
-                                     length: size.depth,
-                                     chamferRadius: 0.008)
-                    box.materials = [frontMaterial, sideMaterial, sideMaterial,
-                                     sideMaterial, sideMaterial, sideMaterial]
+                    let box = SpeakerBoxGeometry.make(size)
+                    box.materials = [frontMaterial, sideMaterial]
 
                     let node = SCNNode(geometry: box)
                     node.name = "elem:\(rig.id):\(element.id)"
@@ -576,10 +581,7 @@ struct Scene3DView: UIViewRepresentable {
                     rigNode.addChildNode(node)
                     elementNodes.append(node)
 
-                    let outline = SCNBox(width: size.width * 1.015,
-                                         height: size.height * 1.015,
-                                         length: size.depth * 1.015,
-                                         chamferRadius: 0.008)
+                    let outline = SpeakerBoxGeometry.make(size)
                     let outlineMaterial = SCNMaterial()
                     outlineMaterial.lightingModel = .constant
                     outlineMaterial.fillMode = .lines
@@ -590,6 +592,7 @@ struct Scene3DView: UIViewRepresentable {
                     outlineMaterial.readsFromDepthBuffer = true
                     outline.materials = [outlineMaterial]
                     let outlineNode = SCNNode(geometry: outline)
+                    outlineNode.scale = SCNVector3(1.015, 1.015, 1.015)
                     outlineNode.name = "outline:\(rig.id):\(element.id)"
                     outlineNode.categoryBitMask = 2
                     outlineNode.renderingOrder = 1
@@ -599,6 +602,45 @@ struct Scene3DView: UIViewRepresentable {
                     let aim = makeAimNode(material: aimMaterial, depth: size.depth)
                     node.addChildNode(aim)
                     aimNodesByGroup[groupName, default: []].append(aim)
+                }
+
+                if let rigging = rig.rigging,
+                   rig.mounting?.contains("Подвес") == true,
+                   let top = rig.elements.max(by: {
+                       ($0.position?.y ?? 0) < ($1.position?.y ?? 0)
+                   }),
+                   let topPosition = top.position {
+                    let parts = RiggingFrameDatabase.parts(for: rigging)
+                    if !parts.isEmpty {
+                        let quaternion = orientation(pan: top.pan ?? 0,
+                                                    tilt: top.tilt ?? 0,
+                                                    roll: top.roll ?? 0)
+                        let cabinetSize = SpeakerBoxDatabase.size(for: top.model)
+                        var offsetY = cabinetSize.height / 2
+
+                        for part in parts {
+                            offsetY += part.height / 2
+                            let localOffset = SIMD3<Float>(0, Float(offsetY), 0)
+                            let worldOffset = quaternion.act(localOffset)
+
+                            let frame = SCNBox(width: CGFloat(part.width),
+                                               height: CGFloat(part.height),
+                                               length: CGFloat(part.depth),
+                                               chamferRadius: 0.008)
+                            frame.materials = [frameMaterial]
+                            let frameNode = SCNNode(geometry: frame)
+                            frameNode.name = "frame:\(rig.id)"
+                            frameNode.categoryBitMask = 2
+                            frameNode.simdPosition = SIMD3<Float>(
+                                Float(topPosition.x) + worldOffset.x,
+                                Float(topPosition.y) + worldOffset.y,
+                                Float(topPosition.z) + worldOffset.z
+                            )
+                            frameNode.simdOrientation = quaternion
+                            rigNode.addChildNode(frameNode)
+                            offsetY += part.height / 2
+                        }
+                    }
                 }
 
                 rigNodes[rig.id] = elementNodes
