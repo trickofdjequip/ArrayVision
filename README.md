@@ -94,7 +94,7 @@ xcodebuild -project ArrayVision.xcodeproj \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-## Готовая сборка 1.1.2
+## Готовая сборка 1.1.3
 
 Готовый неподписанный IPA публикуется в разделе **Releases** репозитория. В git он не хранится, чтобы не раздувать историю. Описание релиза и SHA-256 — в [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 

@@ -260,6 +260,11 @@ struct ProjectDocument: Codable, Identifiable, Sendable {
     var rigs: [Rig]
     var venue: [VenueMesh]
     var warnings: [String]
+    /// Parser/cache schema version used when this document was produced.
+    var dataVersion: Int? = nil
+    /// True when cached parsed data predates the current parser and the
+    /// original source file is no longer available for automatic refresh.
+    var needsReimport: Bool? = nil
 
     var speakerCount: Int { rigs.reduce(0) { $0 + $1.speakerCount } }
 

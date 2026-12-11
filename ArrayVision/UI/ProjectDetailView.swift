@@ -42,6 +42,9 @@ struct ProjectDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             metadataBar
+            if project.needsReimport == true {
+                reimportBanner
+            }
             tabBar
             tabContent
         }
@@ -89,6 +92,25 @@ struct ProjectDetailView: View {
         .padding(.bottom, 10)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
+    }
+
+    private var reimportBanner: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.danger)
+            Text("This project was parsed by an older version. Re-import the original file to apply the latest geometry fixes.")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
+                .lineSpacing(1.5)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(Theme.danger.opacity(0.10),
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
     }
 
     private var tabBar: some View {
