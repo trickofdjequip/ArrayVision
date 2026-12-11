@@ -521,6 +521,51 @@ struct SoundvisionParser {
         let isFlown = configuration.contains("flown") || configuration.contains("hang")
         let mounting = configuration.contains("stack") ? "На полу" : (isFlown ? "Подвес" : nil)
 
+        let clusterModel = SpeakerBoxDatabase.canonicalModel(cluster.firstText("model") ?? "—")
+        let isARCSFamily = clusterModel.uppercased().contains("ARCS")
+        // ARCS horizontal arrays are a rigid row of portrait cabinets. The
+        // stored inter-angle is a fixed yaw step, not a vertical splay, and the
+        // cluster position is the front-centre of the row at its bottom edge.
+        let isHorizontalARCSRow = isHorizontalDeployment && isARCSFamily
+
+        var relativeSplays: [Double] = []
+        var runningSplay = 0.0
+        for (offset, _) in enclosureIndices.enumerated() {
+            if offset > 0, offset < interAngles.count, let angle = interAngles[offset] {
+                runningSplay += angle
+            }
+            relativeSplays.append(runningSplay)
+        }
+        let meanSplay = relativeSplays.isEmpty
+            ? 0
+            : relativeSplays.reduce(0, +) / Double(relativeSplays.count)
+
+        // Rear-corner chain for one half of a horizontal row, in local
+        // (right, forward) coordinates relative to the stored front-centre.
+        var rowHalfU: [Double] = []
+        var rowHalfV: [Double] = []
+        if isHorizontalARCSRow {
+            let rowSize = SpeakerBoxDatabase.size(for: clusterModel)
+            let deltaDeg = max(1.0, abs(interAngles.compactMap { $0 }.first ?? 15.0))
+            let delta = deltaDeg * .pi / 180
+            let d0 = rowSize.depth * cos(delta / 2)
+                + (rowSize.frontHeight - rowSize.rearHeight) / 2 * sin(delta / 2)
+            var pivotU = 0.0
+            var pivotV = 0.0
+            let half = max(1, enclosureIndices.count / 2)
+            for j in 0..<half {
+                let angle = (Double(j) + 0.5) * delta
+                let u = (rowSize.rearHeight / 2) * cos(angle)
+                    + rowSize.depth * sin(angle)
+                let v = -(rowSize.rearHeight / 2) * sin(angle)
+                    + rowSize.depth * cos(angle)
+                rowHalfU.append(pivotU + u)
+                rowHalfV.append(pivotV + v - d0)
+                pivotU += (rowSize.rearHeight + 0.0069) * cos(angle)
+                pivotV -= (rowSize.rearHeight + 0.0069) * sin(angle)
+            }
+        }
+
         var elements: [SpeakerElement] = []
         var reversedIndices: Set<Int> = []
         var cursor = position.simd
@@ -531,8 +576,8 @@ struct SoundvisionParser {
             let element = allElements[elementIndex]
             let model = SpeakerBoxDatabase.canonicalModel(element.firstText("model") ?? cluster.firstText("model") ?? "—")
             let elementConfiguration = element.firstText("configuration") ?? ""
-            let reversed = elementConfiguration.lowercased().contains("cardioid")
-            let elementPan = pan + (reversed ? 180 : 0)
+            let elementConfigurationLower = elementConfiguration.lowercased()
+            let reversed = elementConfigurationLower.contains("cardioid")
             let size = SpeakerBoxDatabase.size(for: model)
 
             var splay: Double?
@@ -544,26 +589,60 @@ struct SoundvisionParser {
                 }
             }
 
-            let stackSiteOffset = SpeakerBoxDatabase.stackSiteOffset(for: model,
-                                                                     horizontal: isHorizontalDeployment)
-            let elementTilt = tilt + cumulativeSplay - stackSiteOffset
-            let quaternion = orientationQuaternion(pan: pan, tilt: elementTilt, roll: roll)
-            let stepDirection = quaternion.act(SIMD3<Double>(0, isFlown ? -1 : 1, 0))
+            var elementPan = pan + (reversed ? 180 : 0)
+            var elementTilt = tilt + cumulativeSplay
+            var elementRoll = roll
+            var center: SIMD3<Double>
             let isXPointSource = model.uppercased().hasPrefix("X")
-            let center = isXPointSource
-                ? cursor
-                : cursor + stepDirection * (size.height / 2)
 
-            // K1 is stacked at the rear edge: the rear faces open by
-            // depth*tan(splay) and the hinge gap is ~4.6 mm.
-            var stackPitch = SpeakerBoxDatabase.stackPitch(for: model) ?? size.height
-            if model.uppercased().hasPrefix("K1") {
-                let nextIndex = elementIndex + 1
-                let nextSplay = nextIndex < interAngles.count ? (interAngles[nextIndex] ?? 0) : 0
-                stackPitch += 0.0046 + size.depth * tan(abs(nextSplay) * .pi / 180)
-            }
-            if !isXPointSource {
-                cursor += stepDirection * stackPitch
+            if isHorizontalARCSRow {
+                let offset = relativeSplays[index] - meanSplay
+                elementPan = pan + offset
+                elementTilt = tilt
+                elementRoll = roll + (elementConfigurationLower.contains("hfdown") ? -90 : 90)
+
+                let half = max(1, enclosureIndices.count / 2)
+                let j = index < half ? (half - 1 - index) : (index - half)
+                let sign: Double = index < half ? -1 : 1
+                let u = sign * rowHalfU[min(j, rowHalfU.count - 1)]
+                let v = rowHalfV[min(j, rowHalfV.count - 1)]
+                let panRad = pan * .pi / 180
+                let forward = SIMD3<Double>(sin(panRad), 0, cos(panRad))
+                let right = SIMD3<Double>(cos(panRad), 0, -sin(panRad))
+                var point = position.simd + right * u + forward * v
+                point.y = position.y + size.width / 2
+                center = point
+            } else {
+                let stackSiteOffset = SpeakerBoxDatabase.stackSiteOffset(for: model,
+                                                                         horizontal: isHorizontalDeployment)
+                elementTilt = tilt + cumulativeSplay - stackSiteOffset
+                // Landscape ARCS elements with the HF on the right are the
+                // same enclosure turned end-for-end.
+                if elementConfigurationLower.hasPrefix("horizontal"),
+                   elementConfigurationLower.contains("hfright") {
+                    elementRoll += 180
+                }
+                // The stack step follows the array axis, so use the base
+                // roll; an element's 180° badge flip must not move it.
+                let quaternion = orientationQuaternion(pan: elementPan,
+                                                       tilt: elementTilt,
+                                                       roll: roll)
+                let stepDirection = quaternion.act(SIMD3<Double>(0, isFlown ? -1 : 1, 0))
+                center = isXPointSource
+                    ? cursor
+                    : cursor + stepDirection * (size.height / 2)
+
+                // K1 is stacked at the rear edge: the rear faces open by
+                // depth*tan(splay) and the hinge gap is ~4.6 mm.
+                var stackPitch = SpeakerBoxDatabase.stackPitch(for: model) ?? size.height
+                if model.uppercased().hasPrefix("K1") {
+                    let nextIndex = elementIndex + 1
+                    let nextSplay = nextIndex < interAngles.count ? (interAngles[nextIndex] ?? 0) : 0
+                    stackPitch += 0.0046 + size.depth * tan(abs(nextSplay) * .pi / 180)
+                }
+                if !isXPointSource {
+                    cursor += stepDirection * stackPitch
+                }
             }
 
             if reversed { reversedIndices.insert(index) }
@@ -574,7 +653,7 @@ struct SoundvisionParser {
                                            nativePosition: nil,
                                            pan: elementPan,
                                            tilt: elementTilt,
-                                           roll: roll,
+                                           roll: elementRoll,
                                            nativeTilt: elementTilt,
                                            splay: splay,
                                            cumulativeTilt: elementTilt,
