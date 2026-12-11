@@ -77,7 +77,16 @@ struct AboutView: View {
                             .lineSpacing(2)
                     }
 
-                    Text("ArrayVision is an independent viewer, not affiliated with d&b audiotechnik or L-Acoustics. Use it with your own projects.")
+                    infoCard(title: "Disclaimer",
+                             icon: "exclamationmark.shield",
+                             tint: Theme.danger) {
+                        Text("ArrayVision is a non-commercial project, provided free of charge. Installing, signing, running, or otherwise using the app — and any changes made to your device — are entirely at your own risk. The author is not liable for damage, data loss, account restrictions, or any other consequences.")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineSpacing(2)
+                    }
+
+                    Text("ArrayVision is an independent viewer, not affiliated with d&b audiotechnik or L-Acoustics. Distributed under the MIT License.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.textTertiary)
                         .lineSpacing(2)
