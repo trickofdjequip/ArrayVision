@@ -523,10 +523,12 @@ struct SoundvisionParser {
 
         let clusterModel = SpeakerBoxDatabase.canonicalModel(cluster.firstText("model") ?? "—")
         let isARCSFamily = clusterModel.uppercased().contains("ARCS")
-        // ARCS horizontal arrays are a rigid row of portrait cabinets. The
-        // stored inter-angle is a fixed yaw step, not a vertical splay, and the
-        // cluster position is the front-centre of the row at its bottom edge.
-        let isHorizontalARCSRow = isHorizontalDeployment && isARCSFamily
+        // A horizontal cluster is a side-by-side row of portrait cabinets.
+        // The stored inter-angle is a fixed yaw step, not a vertical splay,
+        // and the cluster position is the front-centre of the row at its
+        // bottom edge. This applies to ARCS rows and to subs alike.
+        let isHorizontalRow = isHorizontalDeployment
+        let isHorizontalARCSRow = isHorizontalRow && isARCSFamily
 
         var relativeSplays: [Double] = []
         var runningSplay = 0.0
@@ -595,20 +597,30 @@ struct SoundvisionParser {
             var center: SIMD3<Double>
             let isXPointSource = model.uppercased().hasPrefix("X")
 
-            if isHorizontalARCSRow {
+            if isHorizontalRow {
                 let offset = relativeSplays[index] - meanSplay
                 elementPan = pan + offset
                 elementTilt = tilt
                 elementRoll = roll + (elementConfigurationLower.contains("hfdown") ? -90 : 90)
 
-                let half = max(1, enclosureIndices.count / 2)
-                let j = index < half ? (half - 1 - index) : (index - half)
-                let sign: Double = index < half ? -1 : 1
-                let u = sign * rowHalfU[min(j, rowHalfU.count - 1)]
-                let v = rowHalfV[min(j, rowHalfV.count - 1)]
                 let panRad = pan * .pi / 180
                 let forward = SIMD3<Double>(sin(panRad), 0, cos(panRad))
                 let right = SIMD3<Double>(cos(panRad), 0, -sin(panRad))
+                let u: Double
+                let v: Double
+                if isHorizontalARCSRow {
+                    let half = max(1, enclosureIndices.count / 2)
+                    let j = index < half ? (half - 1 - index) : (index - half)
+                    let sign: Double = index < half ? -1 : 1
+                    u = sign * rowHalfU[min(j, rowHalfU.count - 1)]
+                    v = rowHalfV[min(j, rowHalfV.count - 1)]
+                } else {
+                    // Plain side-by-side row: the rolled cabinet's horizontal
+                    // width is its front height.
+                    let count = Double(enclosureIndices.count)
+                    u = (Double(index) - (count - 1) / 2) * size.height
+                    v = 0
+                }
                 var point = position.simd + right * u + forward * v
                 point.y = position.y + size.width / 2
                 center = point
