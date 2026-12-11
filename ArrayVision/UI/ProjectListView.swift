@@ -41,19 +41,19 @@ struct ProjectListView: View {
                                 Button(role: .destructive) {
                                     store.delete(project)
                                 } label: {
-                                    Label("Удалить", systemImage: "trash")
+                                    Label("Delete", systemImage: "trash")
                                 }
                             }
                             .contextMenu {
                                 Button(role: .destructive) {
                                     store.delete(project)
                                 } label: {
-                                    Label("Удалить проект", systemImage: "trash")
+                                    Label("Delete project", systemImage: "trash")
                                 }
                             }
                         }
                     } header: {
-                        Text("Проекты")
+                        Text("Projects")
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
                             .foregroundStyle(Theme.textTertiary)
                     }
@@ -74,7 +74,7 @@ struct ProjectListView: View {
                             .frame(width: 32, height: 32)
                             .background(Theme.accent.opacity(0.14), in: Circle())
                     }
-                    .accessibilityLabel("Импортировать проект")
+                    .accessibilityLabel("Import project")
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -82,7 +82,7 @@ struct ProjectListView: View {
                     } label: {
                         Image(systemName: "info.circle")
                     }
-                    .accessibilityLabel("О приложении")
+                    .accessibilityLabel("About")
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
@@ -97,7 +97,7 @@ struct ProjectListView: View {
                     } label: {
                         Image(systemName: currentTheme.icon)
                     }
-                    .accessibilityLabel("Тема оформления")
+                    .accessibilityLabel("Theme")
                 }
             }
         }
@@ -116,7 +116,7 @@ struct ProjectListView: View {
         .sheet(isPresented: $showAbout) {
             AboutView()
         }
-        .alert("Не удалось импортировать проект",
+        .alert("Couldn't import project",
                isPresented: Binding(get: { errorMessage != nil },
                                     set: { if !$0 { errorMessage = nil } })) {
             Button("OK", role: .cancel) { errorMessage = nil }
@@ -131,7 +131,7 @@ struct ProjectListView: View {
                         ProgressView()
                             .tint(Theme.accent)
                             .scaleEffect(1.15)
-                        Text("Читаю проект…")
+                        Text("Reading project…")
                             .font(.system(size: 14, weight: .medium, design: .rounded))
                             .foregroundStyle(Theme.textPrimary)
                     }
@@ -181,48 +181,13 @@ struct ProjectListView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top, spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        .fill(
-                            LinearGradient(colors: [Theme.accent.opacity(0.26), Theme.accent.opacity(0.05)],
-                                           startPoint: .topLeading,
-                                           endPoint: .bottomTrailing)
-                        )
-                    Image(systemName: "hifispeaker.2.fill")
-                        .font(.system(size: 25, weight: .regular))
-                        .foregroundStyle(Theme.accent)
-                }
-                .frame(width: 52, height: 52)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        .stroke(Theme.accent.opacity(0.22), lineWidth: 1)
-                )
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("3D-проекты акустики")
-                        .font(.system(size: 21, weight: .bold, design: .rounded))
-                        .foregroundStyle(Theme.textPrimary)
-                    Text("Soundvision .xmlp и ArrayCalc .dbpr")
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                Spacer(minLength: 0)
-            }
-
-            HStack(spacing: 8) {
-                metric(value: "\(store.projects.count)", label: "проектов")
-                metric(value: "\(store.projects.reduce(0) { $0 + $1.speakerCount })", label: "громкоговорителей")
-                metric(value: "\(store.projects.reduce(0) { $0 + $1.venue.count })", label: "объектов зала")
-            }
-
             Button {
                 showImporter = true
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "square.and.arrow.down")
                         .font(.system(size: 14, weight: .semibold))
-                    Text("Импортировать проект")
+                    Text("Import project")
                         .font(.system(size: 14.5, weight: .semibold, design: .rounded))
                 }
                 .foregroundStyle(Theme.accentText)
@@ -291,10 +256,10 @@ struct ProjectListView: View {
             }
 
             VStack(spacing: 7) {
-                Text("Пока нет проектов")
+                Text("No projects yet")
                     .font(.system(size: 18, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.textPrimary)
-                Text("Откройте проект Soundvision или ArrayCalc — зал, массивы и координаты появятся здесь.")
+                Text("Open a Soundvision or ArrayCalc project — the venue, sources and coordinates will appear here.")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.textSecondary)
                     .multilineTextAlignment(.center)
@@ -310,7 +275,7 @@ struct ProjectListView: View {
             Button {
                 showImporter = true
             } label: {
-                Label("Выбрать файл", systemImage: "folder")
+                Label("Choose file", systemImage: "folder")
                     .font(.system(size: 13.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.accent)
                     .padding(.horizontal, 16)

@@ -11,11 +11,11 @@ enum CameraPreset: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .iso: return "Обзор"
-        case .front: return "Спереди"
-        case .top: return "Сверху"
-        case .side: return "Сбоку"
-        case .scene: return "Вся сцена"
+        case .iso: return "Overview"
+        case .front: return "Front"
+        case .top: return "Top"
+        case .side: return "Side"
+        case .scene: return "Full scene"
         }
     }
 
@@ -97,7 +97,7 @@ struct Scene3DTab: View {
                         .padding(.bottom, 12)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else if project.speakerCount > 0 {
-                    Text("Нажмите на громкоговоритель, чтобы увидеть данные")
+                    Text("Tap a loudspeaker to see its data")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(Theme.textSecondary)
                         .padding(.horizontal, 11)
@@ -107,7 +107,7 @@ struct Scene3DTab: View {
                 }
 
                 if project.speakerCount == 0 && project.venue.isEmpty {
-                    Text("В проекте нет геометрии для отображения")
+                    Text("No geometry to display in this project")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.textSecondary)
                         .padding(.horizontal, 14)
@@ -122,7 +122,7 @@ struct Scene3DTab: View {
             if !didInitAimGroups {
                 // Small projects can show all directions immediately.
                 // Large stadium projects stay readable until groups are
-                // enabled explicitly in the "Вид" panel.
+                // enabled explicitly in the "View" panel.
                 enabledAimGroups = project.speakerCount <= 60
                     ? Set(aimGroups.map(\.name))
                     : []
@@ -158,7 +158,7 @@ struct Scene3DTab: View {
                 .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(active ? "Скрыть направления" : "Показать направления")
+        .accessibilityLabel(active ? "Hide aim lines" : "Show aim lines")
     }
 
     private var viewSettingsButton: some View {
@@ -168,7 +168,7 @@ struct Scene3DTab: View {
             HStack(spacing: 6) {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 12, weight: .semibold))
-                Text("Вид")
+                Text("View")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
             }
             .foregroundStyle(Theme.textPrimary)
@@ -178,23 +178,23 @@ struct Scene3DTab: View {
             .overlay(Capsule().stroke(Theme.stroke, lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Меню вида")
-        .accessibilityHint("Обычное нажатие — все настройки, долгое — быстрые виды")
+        .accessibilityLabel("View menu")
+        .accessibilityHint("Tap for all settings; long-press for quick views")
         .contextMenu {
             Button {
                 cameraRequest = CameraRequest(preset: .iso)
             } label: {
-                Label("Обзор", systemImage: "cube")
+                Label("Overview", systemImage: "cube")
             }
             Button {
                 cameraRequest = CameraRequest(preset: .top)
             } label: {
-                Label("Сверху", systemImage: "square.grid.2x2")
+                Label("Top", systemImage: "square.grid.2x2")
             }
             Button {
                 cameraRequest = CameraRequest(preset: .front)
             } label: {
-                Label("Спереди", systemImage: "rectangle")
+                Label("Front", systemImage: "rectangle")
             }
         }
     }
@@ -230,7 +230,7 @@ struct Scene3DTab: View {
         var counts: [String: Int] = [:]
         var colors: [String: Int] = [:]
         for rig in project.rigs {
-            let group = rig.group.isEmpty ? "Группа" : rig.group
+            let group = rig.group.isEmpty ? "Group" : rig.group
             if counts[group] == nil {
                 order.append(group)
                 colors[group] = rig.colorIndex
@@ -265,7 +265,7 @@ struct SceneViewSettingsSheet: View {
         var counts: [String: Int] = [:]
         var colors: [String: Int] = [:]
         for rig in project.rigs {
-            let group = rig.group.isEmpty ? "Группа" : rig.group
+            let group = rig.group.isEmpty ? "Group" : rig.group
             if counts[group] == nil {
                 order.append(group)
                 colors[group] = rig.colorIndex
@@ -301,11 +301,11 @@ struct SceneViewSettingsSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.background.ignoresSafeArea())
-            .navigationTitle("Вид")
+            .navigationTitle("View")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Готово") {
+                    Button("Done") {
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -318,7 +318,7 @@ struct SceneViewSettingsSheet: View {
     }
 
     private var cameraCard: some View {
-        sectionCard(title: "Камера", icon: "camera") {
+        sectionCard(title: "Camera", icon: "camera") {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8),
                                 GridItem(.flexible(), spacing: 8)],
                       spacing: 8) {
@@ -349,17 +349,17 @@ struct SceneViewSettingsSheet: View {
     }
 
     private var layersCard: some View {
-        sectionCard(title: "Слои", icon: "square.3.layers.3d") {
+        sectionCard(title: "Layers", icon: "square.3.layers.3d") {
             VStack(spacing: 10) {
-                toggleRow("Показывать зал",
+                toggleRow("Show venue",
                           icon: "building.columns",
                           isOn: $showVenue)
                 Divider().overlay(Theme.stroke)
-                toggleRow("Сетка",
+                toggleRow("Grid",
                           icon: "grid",
                           isOn: $showGrid)
                 Divider().overlay(Theme.stroke)
-                toggleRow("Легенда групп",
+                toggleRow("Group legend",
                           icon: "list.bullet",
                           isOn: $showLegend)
             }
@@ -367,14 +367,14 @@ struct SceneViewSettingsSheet: View {
     }
 
     private var aimCard: some View {
-        sectionCard(title: "Направления", icon: "scope") {
+        sectionCard(title: "Aim lines", icon: "scope") {
             VStack(alignment: .leading, spacing: 10) {
                 Toggle(isOn: masterAim) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Показывать направления")
+                        Text("Show aim lines")
                             .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(Theme.textPrimary)
-                        Text("Стрелка от каждой колонки")
+                        Text("An arrow from each cabinet")
                             .font(.system(size: 10.5))
                             .foregroundStyle(Theme.textTertiary)
                     }
@@ -401,7 +401,7 @@ struct SceneViewSettingsSheet: View {
                 }
 
                 if groups.isEmpty {
-                    Text("В проекте нет групп громкоговорителей.")
+                    Text("This project has no loudspeaker groups.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.textTertiary)
                 }
@@ -417,7 +417,7 @@ struct SceneViewSettingsSheet: View {
             enabledAimGroups = allGroupNames
             cameraRequest = CameraRequest(preset: .iso)
         } label: {
-            Label("Сбросить вид", systemImage: "arrow.counterclockwise")
+            Label("Reset view", systemImage: "arrow.counterclockwise")
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .foregroundStyle(Theme.textSecondary)
                 .frame(maxWidth: .infinity)
@@ -493,7 +493,7 @@ struct RigInfoCard: View {
                         .font(.system(size: 14.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
-                    Text("\(rig.model) · \(rig.speakerCount) шт. · \(rig.kind)")
+                    Text("\(rig.model) · \(rig.speakerCount) units · \(rig.kind)")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
@@ -516,14 +516,14 @@ struct RigInfoCard: View {
             }
 
             HStack(spacing: 5) {
-                dataChip(label: "Гор.", value: Format.angle(rig.pan))
-                dataChip(label: "Верт.", value: Format.angle(rig.nativeTilt))
-                dataChip(label: "Поворот", value: Format.angle(rig.roll))
+                dataChip(label: "Horiz.", value: Format.angle(rig.pan))
+                dataChip(label: "Vert.", value: Format.angle(rig.nativeTilt))
+                dataChip(label: "Roll", value: Format.angle(rig.roll))
             }
 
             HStack(spacing: 8) {
                 Button(action: onShowData) {
-                    Label("Данные", systemImage: "list.bullet.rectangle")
+                    Label("Data", systemImage: "list.bullet.rectangle")
                         .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(Theme.accentText)
                         .frame(maxWidth: .infinity)
@@ -533,7 +533,7 @@ struct RigInfoCard: View {
                 .buttonStyle(.plain)
 
                 Button(action: onFocus) {
-                    Label("Фокус", systemImage: "scope")
+                    Label("Focus", systemImage: "scope")
                         .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(Theme.accent)
                         .frame(maxWidth: .infinity)

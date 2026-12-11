@@ -5,9 +5,9 @@ final class SmokeTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        let project = app.staticTexts["Demo SV"].firstMatch
+        let project = app.staticTexts["demo SV"].firstMatch
         guard project.waitForExistence(timeout: 6) else {
-            throw XCTSkip("Демонстрационный проект Demo SV не установлен в симуляторе")
+            throw XCTSkip("Demo project Demo SV is not installed in the simulator")
         }
         attachScreenshot(name: "00-Projects")
         project.tap()
@@ -15,7 +15,7 @@ final class SmokeTests: XCTestCase {
         sleep(3)
         attachScreenshot(name: "01-3D")
 
-        let arrays = app.buttons["Массивы"].firstMatch
+        let arrays = app.buttons["Sources"].firstMatch
         XCTAssertTrue(arrays.waitForExistence(timeout: 5))
         arrays.tap()
         sleep(1)
@@ -27,12 +27,12 @@ final class SmokeTests: XCTestCase {
             firstArray.tap()
             sleep(1)
             attachScreenshot(name: "03-ArrayDetails")
-            if app.staticTexts["Рама и подвес"].exists {
+            if app.staticTexts["Rigging & frame"].exists {
                 attachScreenshot(name: "03b-Rigging")
             }
         }
 
-        let venue = app.buttons["Зал"].firstMatch
+        let venue = app.buttons["Venue"].firstMatch
         XCTAssertTrue(venue.waitForExistence(timeout: 5))
         venue.tap()
         sleep(1)
@@ -43,15 +43,15 @@ final class SmokeTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        let project = app.staticTexts["Demo AC"].firstMatch
+        let project = app.staticTexts["demo AC"].firstMatch
         guard project.waitForExistence(timeout: 6) else {
-            throw XCTSkip("Демонстрационный проект Demo AC не установлен в симуляторе")
+            throw XCTSkip("Demo project Demo AC is not installed in the simulator")
         }
         project.tap()
         sleep(3)
         attachScreenshot(name: "05-ArrayCalc-3D")
 
-        let arrays = app.buttons["Массивы"].firstMatch
+        let arrays = app.buttons["Sources"].firstMatch
         XCTAssertTrue(arrays.waitForExistence(timeout: 5))
         arrays.tap()
         sleep(1)
@@ -64,9 +64,9 @@ final class SmokeTests: XCTestCase {
             main.tap()
             sleep(1)
             attachScreenshot(name: "06b-ArrayCalc-Chains")
-            XCTAssertTrue(app.staticTexts["Цепочки усиления"].exists,
+            XCTAssertTrue(app.staticTexts["Amplifier chains"].exists,
                           "Linked amplifier chains are missing")
-            XCTAssertTrue(app.staticTexts["Рама и подвес"].exists,
+            XCTAssertTrue(app.staticTexts["Rigging & frame"].exists,
                           "Flying frame info is missing")
         }
     }
@@ -74,16 +74,16 @@ final class SmokeTests: XCTestCase {
     func testCameraMenu() throws {
         let app = XCUIApplication()
         app.launch()
-        let project = app.staticTexts["Demo SV"].firstMatch
+        let project = app.staticTexts["demo SV"].firstMatch
         guard project.waitForExistence(timeout: 6) else {
-            throw XCTSkip("Демо-проект не установлен")
+            throw XCTSkip("Demo project is not installed")
         }
         project.tap()
         sleep(3)
-        let viewMenu = app.buttons["Меню вида"].firstMatch
+        let viewMenu = app.buttons["View menu"].firstMatch
         XCTAssertTrue(viewMenu.waitForExistence(timeout: 5))
         viewMenu.tap()
-        let top = app.buttons["Сверху"].firstMatch
+        let top = app.buttons["Top"].firstMatch
         XCTAssertTrue(top.waitForExistence(timeout: 3), "View menu did not open")
         top.tap()
         sleep(1)
@@ -93,42 +93,42 @@ final class SmokeTests: XCTestCase {
     func testTheme() throws {
         let app = XCUIApplication()
         app.launch()
-        guard app.staticTexts["Demo SV"].firstMatch.waitForExistence(timeout: 6) else {
-            throw XCTSkip("Демо-проект не установлен")
+        guard app.staticTexts["demo SV"].firstMatch.waitForExistence(timeout: 6) else {
+            throw XCTSkip("Demo project is not installed")
         }
 
-        let themeMenu = app.buttons["Тема оформления"].firstMatch
+        let themeMenu = app.buttons["Theme"].firstMatch
         XCTAssertTrue(themeMenu.waitForExistence(timeout: 3))
         let themeFrame = themeMenu.frame
         app.coordinate(withNormalizedOffset: CGVector(
             dx: themeFrame.midX / app.frame.width,
             dy: themeFrame.midY / app.frame.height
         )).tap()
-        let dark = app.buttons["Тёмная"].firstMatch
+        let dark = app.buttons["Dark"].firstMatch
         XCTAssertTrue(dark.waitForExistence(timeout: 2))
         dark.tap()
         sleep(1)
         attachScreenshot(name: "12-Dark-List")
 
-        app.staticTexts["Demo SV"].firstMatch.tap()
+        app.staticTexts["demo SV"].firstMatch.tap()
         sleep(3)
         attachScreenshot(name: "13-Dark-3D")
 
-        app.buttons["Меню вида"].firstMatch.tap()
+        app.buttons["View menu"].firstMatch.tap()
         sleep(1)
         attachScreenshot(name: "14-Dark-View")
-        app.buttons["Готово"].firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
         sleep(1)
 
-        let themeAgain = app.buttons["Тема оформления"].firstMatch
+        let themeAgain = app.buttons["Theme"].firstMatch
         if themeAgain.exists {
             let frame = themeAgain.frame
             app.coordinate(withNormalizedOffset: CGVector(
                 dx: frame.midX / app.frame.width,
                 dy: frame.midY / app.frame.height
             )).tap()
-            let light = app.buttons["Светлая"].firstMatch
+            let light = app.buttons["Light"].firstMatch
             if light.exists { light.tap() }
         }
         sleep(1)
@@ -138,9 +138,9 @@ final class SmokeTests: XCTestCase {
     func testCameraAfterGesture() throws {
         let app = XCUIApplication()
         app.launch()
-        let project = app.staticTexts["Demo SV"].firstMatch
+        let project = app.staticTexts["demo SV"].firstMatch
         guard project.waitForExistence(timeout: 6) else {
-            throw XCTSkip("Демо-проект не установлен")
+            throw XCTSkip("Demo project is not installed")
         }
         project.tap()
         sleep(3)
@@ -151,10 +151,10 @@ final class SmokeTests: XCTestCase {
         start.press(forDuration: 0.1, thenDragTo: end)
         sleep(1)
 
-        let viewButton = app.buttons["Меню вида"].firstMatch
+        let viewButton = app.buttons["View menu"].firstMatch
         XCTAssertTrue(viewButton.waitForExistence(timeout: 5))
         viewButton.tap()
-        let top = app.buttons["Сверху"].firstMatch
+        let top = app.buttons["Top"].firstMatch
         XCTAssertTrue(top.waitForExistence(timeout: 4))
         top.tap()
         sleep(2)
@@ -164,18 +164,18 @@ final class SmokeTests: XCTestCase {
     func testQuickViewMenu() throws {
         let app = XCUIApplication()
         app.launch()
-        let project = app.staticTexts["Demo SV"].firstMatch
+        let project = app.staticTexts["demo SV"].firstMatch
         guard project.waitForExistence(timeout: 6) else {
-            throw XCTSkip("Демо-проект не установлен")
+            throw XCTSkip("Demo project is not installed")
         }
         project.tap()
         sleep(3)
 
-        let viewButton = app.buttons["Меню вида"].firstMatch
+        let viewButton = app.buttons["View menu"].firstMatch
         XCTAssertTrue(viewButton.waitForExistence(timeout: 5))
         viewButton.press(forDuration: 1.0)
 
-        let top = app.buttons["Сверху"].firstMatch
+        let top = app.buttons["Top"].firstMatch
         XCTAssertTrue(top.waitForExistence(timeout: 4), "Quick view menu did not open")
         top.tap()
         sleep(2)
@@ -185,14 +185,14 @@ final class SmokeTests: XCTestCase {
     func testViewSettings() throws {
         let app = XCUIApplication()
         app.launch()
-        let project = app.staticTexts["Demo SV"].firstMatch
+        let project = app.staticTexts["demo SV"].firstMatch
         guard project.waitForExistence(timeout: 6) else {
-            throw XCTSkip("Демо-проект не установлен")
+            throw XCTSkip("Demo project is not installed")
         }
         project.tap()
         sleep(3)
 
-        let viewMenu = app.buttons["Меню вида"].firstMatch
+        let viewMenu = app.buttons["View menu"].firstMatch
         XCTAssertTrue(viewMenu.waitForExistence(timeout: 5))
         viewMenu.tap()
         sleep(1)
@@ -205,7 +205,7 @@ final class SmokeTests: XCTestCase {
             attachScreenshot(name: "10-Aim-Subs-Off")
         }
 
-        let done = app.buttons["Готово"].firstMatch
+        let done = app.buttons["Done"].firstMatch
         if done.exists {
             done.tap()
             sleep(2)
@@ -217,30 +217,30 @@ final class SmokeTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        let project = app.staticTexts["Demo SV"].firstMatch
+        let project = app.staticTexts["demo SV"].firstMatch
         guard project.waitForExistence(timeout: 6) else {
-            throw XCTSkip("Демонстрационный проект Demo SV не установлен в симуляторе")
+            throw XCTSkip("Demo project Demo SV is not installed in the simulator")
         }
         attachScreenshot(name: "00-Projects")
         project.tap()
         sleep(3)
 
         // Open the array list, expand K2 L and jump to 3D with it selected.
-        let arraysTab = app.buttons["Массивы"].firstMatch
+        let arraysTab = app.buttons["Sources"].firstMatch
         XCTAssertTrue(arraysTab.waitForExistence(timeout: 5))
         arraysTab.tap()
         sleep(1)
 
         let k2 = app.staticTexts["V-DOSC 1"].firstMatch
         guard k2.waitForExistence(timeout: 5) else {
-            throw XCTSkip("Массив V-DOSC 1 не найден")
+            throw XCTSkip("Rig V-DOSC 1 not found")
         }
         k2.tap()
         sleep(1)
 
-        let show3D = app.buttons["Показать в 3D"].firstMatch
+        let show3D = app.buttons["Show in 3D"].firstMatch
         guard show3D.waitForExistence(timeout: 4) else {
-            throw XCTSkip("Кнопка «Показать в 3D» не найдена")
+            throw XCTSkip("“Show in 3D” button not found")
         }
         show3D.tap()
         sleep(3)
@@ -253,40 +253,40 @@ final class SmokeTests: XCTestCase {
     func testDemoVenueViews() throws {
         let app = XCUIApplication()
         app.launch()
-        let project = app.staticTexts["Demo SV"].firstMatch
+        let project = app.staticTexts["demo SV"].firstMatch
         guard project.waitForExistence(timeout: 8) else {
-            throw XCTSkip("Демонстрационный проект Demo SV не установлен в симуляторе")
+            throw XCTSkip("Demo project Demo SV is not installed in the simulator")
         }
         project.tap()
         sleep(5)
         attachScreenshot(name: "16-Demo-3D")
 
-        setCamera(app, "Сверху")
+        setCamera(app, "Top")
         sleep(2)
         attachScreenshot(name: "17-Demo-Top")
 
-        setCamera(app, "Спереди")
+        setCamera(app, "Front")
         sleep(2)
         attachScreenshot(name: "18-Demo-Front")
 
-        setCamera(app, "Сбоку")
+        setCamera(app, "Side")
         sleep(2)
         attachScreenshot(name: "19-Demo-Side")
 
-        setCamera(app, "Обзор")
+        setCamera(app, "Overview")
         sleep(2)
         attachScreenshot(name: "20-Demo-Iso")
     }
 
     private func setCamera(_ app: XCUIApplication, _ title: String) {
-        let menu = app.buttons["Меню вида"].firstMatch
+        let menu = app.buttons["View menu"].firstMatch
         guard menu.waitForExistence(timeout: 4) else { return }
         menu.tap()
         let button = app.buttons[title].firstMatch
         if button.waitForExistence(timeout: 3) {
             button.tap()
         } else {
-            app.buttons["Готово"].firstMatch.tap()
+            app.buttons["Done"].firstMatch.tap()
         }
     }
 

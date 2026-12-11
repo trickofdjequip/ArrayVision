@@ -65,7 +65,7 @@ struct ArrayCalcParser {
             let id = row.int(0)
             groups[id] = GroupInfo(id: id,
                                    type: row.int(1),
-                                   name: row.text(2) ?? "Группа \(id)",
+                                   name: row.text(2) ?? "Group \(id)",
                                    mounting: row.int(3),
                                    relativeDelay: row.double(4),
                                    system: row.text(5),
@@ -211,7 +211,7 @@ struct ArrayCalcParser {
                !system.isEmpty, system.lowercased() != "mixed" {
                 systemName = system
             } else {
-                systemName = "Прочее"
+                systemName = "Other"
             }
 
             let colorIndex: Int
@@ -223,13 +223,39 @@ struct ArrayCalcParser {
                 nextColorIndex += 1
             }
 
+            // d&b stacked pairs: the upper cabinet's stored origin is its
+            // rear-bottom rigging connection point. Its body extends forward
+            // by `depth` and down by `bottom` from that point; it is not a
+            // reversed cardioid. The lower cabinet keeps the normal anchor.
+            var stackedPartners: [Int: (depth: Double, bottom: Double)] = [:]
+            if group.mounting != 0 {
+                for cabinet in cabinets {
+                    guard let offset = SpeakerBoxDatabase.stackedPartnerOffset(for: cabinet.name ?? "") else { continue }
+                    for other in cabinets where other.id != cabinet.id {
+                        let rise = cabinet.z - other.z
+                        let horizontal = hypot(cabinet.x - other.x, cabinet.y - other.y)
+                        if abs(rise - offset.rise) <= 0.06,
+                           abs(horizontal - offset.depth) <= 0.06 {
+                            stackedPartners[cabinet.id] = (offset.depth, offset.bottom)
+                            break
+                        }
+                    }
+                }
+            }
+
             var elements: [SpeakerElement] = []
             var previousVertical: Double?
             for (index, cabinet) in cabinets.enumerated() {
                 let native = ScenePoint(x: cabinet.x, y: cabinet.y, z: cabinet.z)
                 // ArrayCalc: X = depth, Y = width, Z = height.
                 // Render space: Y up, Z = depth, X = width.
-                let render = ScenePoint(x: cabinet.y, y: cabinet.z, z: cabinet.x)
+                var render = ScenePoint(x: cabinet.y, y: cabinet.z, z: cabinet.x)
+                if let partner = stackedPartners[cabinet.id] {
+                    let yaw = cabinet.horizontal * .pi / 180
+                    render.x += partner.depth * sin(yaw)
+                    render.z += partner.depth * cos(yaw)
+                    render.y -= partner.bottom
+                }
                 let device = devices[cabinet.deviceID]
                 let channelName = cabinet.amplifierChannel > 0
                     ? channelNames["\(cabinet.deviceID)-\(cabinet.amplifierChannel)"]
@@ -272,21 +298,21 @@ struct ArrayCalcParser {
             var notes: [String] = []
             let splayTotal = cabinets.compactMap(\.splay).reduce(0, +)
             if splayTotal > 0.0001 {
-                notes.append("Суммарный сплей: \(Format.number(splayTotal))°")
+                notes.append("Total splay: \(Format.number(splayTotal))°")
             }
             if let dispersion = group.nominalDispersion, dispersion > 0.0001 {
-                notes.append("Номинальная дисперсия: \(Format.number(dispersion))°")
+                notes.append("Nominal dispersion: \(Format.number(dispersion))°")
             }
             if let lowest = group.lowestEdge, lowest > 0.0001 {
-                notes.append("Нижняя кромка: \(Format.number(lowest)) м")
+                notes.append("Lower edge: \(Format.number(lowest)) m")
             }
             if let delay = group.relativeDelay, abs(delay) > 0.0001 {
-                notes.append("Относительная задержка: \(Format.number(delay * 1000)) мс")
+                notes.append("Relative delay: \(Format.number(delay * 1000)) ms")
             }
             if let vertical = group.verticalAiming, abs(vertical) > 0.0001 {
-                notes.append("Наведение массива: \(Format.number(vertical))°")
+                notes.append("Array aiming: \(Format.number(vertical))°")
             } else if let horizontal = group.horizontalAiming, abs(horizontal) > 0.0001 {
-                notes.append("Горизонтальное наведение: \(Format.number(horizontal))°")
+                notes.append("Horizontal aiming: \(Format.number(horizontal))°")
             }
 
             let frameInfo = framesByGroup[group.id]
@@ -350,7 +376,7 @@ struct ArrayCalcParser {
             ORDER BY OrderIndex, VenueObjectId
             """) { row in
             objects.append(VenueRow(id: row.int(0),
-                                    name: row.text(1) ?? "Объект",
+                                    name: row.text(1) ?? "Object",
                                     shape: row.int(2),
                                     planeType: row.int(3),
                                     enabled: row.int(4) != 0,
@@ -427,7 +453,7 @@ struct ArrayCalcParser {
 
             meshes.append(VenueMesh(id: "ac-\(object.id)",
                                     name: object.name,
-                                    group: "Зал",
+                                    group: "Venue",
                                     kind: kind,
                                     points: renderPoints,
                                     triangles: triangles,
@@ -437,7 +463,7 @@ struct ArrayCalcParser {
 
         var warnings: [String] = []
         if skippedObjects > 0 {
-            warnings.append("Пропущено объектов зала без геометрии: \(skippedObjects).")
+            warnings.append("Skipped \(skippedObjects) venue objects without geometry.")
         }
 
         var circularCount = 0
@@ -449,11 +475,11 @@ struct ArrayCalcParser {
             ellipsoidalCount = row.int(0)
         }
         if circularCount + ellipsoidalCount > 0 {
-            warnings.append("Круговые и эллиптические объекты зала пока не отображаются: \(circularCount + ellipsoidalCount).")
+            warnings.append("Circular and elliptical venue objects are not displayed yet: \(circularCount + ellipsoidalCount).")
         }
 
         if rigs.isEmpty && meshes.isEmpty {
-            throw ParserError.nothingToRead("В проекте ArrayCalc не найдены ни зал, ни громкоговорители.")
+            throw ParserError.nothingToRead("No venue or loudspeakers found in the ArrayCalc project.")
         }
 
         return ProjectDocument(id: UUID(),
@@ -474,11 +500,11 @@ struct ArrayCalcParser {
 
     private static func kindTitle(type: Int) -> String {
         switch type {
-        case 1: return "Линейный массив"
-        case 2: return "Точечный источник"
-        case 3: return "Сабуферная группа"
-        case 4: return "Массив"
-        default: return "Группа"
+        case 1: return "Line array"
+        case 2: return "Point source"
+        case 3: return "Subwoofer group"
+        case 4: return "Array"
+        default: return "Group"
         }
     }
 
@@ -537,7 +563,7 @@ final class SQLiteDatabase {
     init(path: String) throws {
         let result = sqlite3_open_v2(path, &handle, SQLITE_OPEN_READONLY, nil)
         guard result == SQLITE_OK else {
-            let message = handle.flatMap { String(cString: sqlite3_errmsg($0)) } ?? "код \(result)"
+            let message = handle.flatMap { String(cString: sqlite3_errmsg($0)) } ?? "code \(result)"
             if let handle { sqlite3_close(handle) }
             self.handle = nil
             throw ParserError.database(message)
@@ -550,7 +576,7 @@ final class SQLiteDatabase {
     }
 
     func rows(_ sql: String, _ body: (Row) throws -> Void) throws {
-        guard let handle else { throw ParserError.database("база не открыта") }
+        guard let handle else { throw ParserError.database("database not open") }
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK,
               let statement else {

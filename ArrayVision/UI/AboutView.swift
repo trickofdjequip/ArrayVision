@@ -2,24 +2,56 @@ import SwiftUI
 
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @AppStorage("appearance") private var appearance = AppThemeMode.light.rawValue
+    @StateObject private var updateChecker = UpdateChecker()
 
-    private var version: String {
-        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        return "\(short) (\(build))"
+    private var shortVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+    }
+
+    private var buildVersion: String {
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     header
 
-                    infoCard(title: "Оформление",
-                             icon: "sun.max",
+                    updatesCard
+
+                    infoCard(title: "Built with",
+                             icon: "hammer",
                              tint: Theme.accentWarm) {
-                        Picker("Тема", selection: $appearance) {
+                        VStack(alignment: .leading, spacing: 9) {
+                            toolRow(icon: "swift",
+                                    text: "SwiftUI + SceneKit · XcodeGen")
+                            toolRow(icon: "cylinder.split.1x2",
+                                    text: "SQLite (ArrayCalc) · XML/AES (Soundvision) · Python")
+                            toolRow(icon: "ruler",
+                                    text: "CAD/DXF/DWG reference drawings")
+                            toolRow(icon: "checkmark.seal",
+                                    text: "Verified against d&b ArrayCalc and L-Acoustics Soundvision")
+                        }
+                    }
+
+                    infoCard(title: "AI assistance",
+                             icon: "sparkles",
+                             tint: Theme.accent) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            toolRow(icon: "cpu",
+                                    text: "AI-assisted development: an autonomous OpenCode coding agent (Code Mode), powered by DeepSeek V4.1 Flash.")
+                            toolRow(icon: "wand.and.stars",
+                                    text: "Used for code generation, CAD/DXF geometry analysis, verification audits and interface work.")
+                        }
+                    }
+
+                    infoCard(title: "Appearance",
+                             icon: "sun.max",
+                             tint: Theme.accent) {
+                        Picker("Theme", selection: $appearance) {
                             ForEach(AppThemeMode.allCases) { mode in
                                 Text(mode.title).tag(mode.rawValue)
                             }
@@ -27,57 +59,30 @@ struct AboutView: View {
                         .pickerStyle(.segmented)
                     }
 
-                    infoCard(title: "Поддерживаемые форматы",
-                             icon: "doc.badge.gearshape",
-                             tint: Theme.accent) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            formatLine(name: "Soundvision",
-                                       ext: ".xmlp / .xmls",
-                                       detail: "Зашифрованный XML: зал, кластеры, углы массивов.")
-                            Divider().overlay(Theme.stroke)
-                            formatLine(name: "ArrayCalc",
-                                       ext: ".dbpr",
-                                       detail: "База SQLite: зал, массивы, точные координаты кабинетов.")
-                        }
-                    }
-
-                    infoCard(title: "Координаты и углы",
-                             icon: "ruler",
-                             tint: Theme.accentWarm) {
-                        VStack(alignment: .leading, spacing: 9) {
-                            bullet("В списках координаты показаны в системе исходного проекта, в метрах.")
-                            bullet("В 3D-виде ось Y направлена вверх. Масштаб — метры.")
-                            bullet("Углы: Pan/горизонтальный, Tilt/вертикальный, Roll/поворот. Вертикальный угол в ArrayCalc сохраняется отрицательным при наклоне вниз.")
-                            bullet("Soundvision хранит координаты кластера и углы кабинетов. Позиции отдельных кабинетов в 3D рассчитываются приблизительно по углам сплея.")
-                        }
-                    }
-
-                    infoCard(title: "Конфиденциальность",
+                    infoCard(title: "Privacy",
                              icon: "lock.shield",
                              tint: Theme.success) {
-                        Text("Все файлы читаются локально на устройстве. Приложение не использует сеть, аккаунты и аналитику. Проекты сохраняются только в песочнице приложения.")
+                        Text("Projects are read and rendered locally on your device. No accounts, no tracking, no analytics.")
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.textSecondary)
                             .lineSpacing(2)
                     }
 
-                    infoCard(title: "Ограничения",
-                             icon: "exclamationmark.triangle",
-                             tint: Theme.danger) {
-                        VStack(alignment: .leading, spacing: 9) {
-                            bullet("Цель 3D-вида — наглядно показать геометрию и наведение. Это не расчёт SPL и не замена исходным программам.")
-                            bullet("Трёхмерные модели кабинетов схематичные: точные CAD-меши в форматах не хранятся.")
-                            bullet("Расшифровка .xmlp проверена на Soundvision 2026.1. В будущих версиях формат или ключ могут измениться.")
-                            bullet("Объекты зала со сложными формами (круги, эллипсы) пока не отображаются — приложение предупредит об этом на вкладке «Зал».")
-                        }
+                    infoCard(title: "Scope",
+                             icon: "info.circle",
+                             tint: Theme.accentWarm) {
+                        Text("ArrayVision focuses on geometry and aiming. It is not an SPL prediction tool and does not replace ArrayCalc or Soundvision. Speaker models are schematic.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineSpacing(2)
                     }
 
-                    Text("ArrayVision — независимый просмотрщик. Не связан с d&b audiotechnik, L-Acoustics и их продуктами. Используйте только для собственных проектов.")
+                    Text("ArrayVision is an independent viewer, not affiliated with d&b audiotechnik or L-Acoustics. Use it with your own projects.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.textTertiary)
                         .lineSpacing(2)
 
-                    Text("Версия \(version)")
+                    Text("Version \(shortVersion) (\(buildVersion))")
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(Theme.textTertiary)
                 }
@@ -86,17 +91,22 @@ struct AboutView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.background.ignoresSafeArea())
-            .navigationTitle("О приложении")
+            .navigationTitle("About")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Готово") { dismiss() }
+                    Button("Done") { dismiss() }
                         .fontWeight(.semibold)
                 }
             }
         }
         .tint(Theme.accent)
+        .task {
+            await updateChecker.checkForUpdates()
+        }
     }
+
+    // MARK: - Header
 
     private var header: some View {
         HStack(spacing: 14) {
@@ -121,13 +131,125 @@ struct AboutView: View {
                 Text("ArrayVision")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.textPrimary)
-                Text("3D-просмотр акустических проектов")
+                Text("3D visualization for loudspeaker array projects")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Created by Firsov Aleksandr")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: - Updates
+
+    private var updatesCard: some View {
+        infoCard(title: "Updates",
+                 icon: "arrow.triangle.2.circlepath",
+                 tint: Theme.accent) {
+            VStack(alignment: .leading, spacing: 12) {
+                updateStatus
+
+                Button {
+                    Task { await updateChecker.checkForUpdates() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("Check for updates")
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    }
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Theme.accent.opacity(0.10), in: Capsule())
+                    .overlay(Capsule().stroke(Theme.accent.opacity(0.25), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .disabled(updateChecker.status == .checking)
+                .opacity(updateChecker.status == .checking ? 0.5 : 1)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var updateStatus: some View {
+        switch updateChecker.status {
+        case .idle, .failed:
+            Text("Check GitHub for the latest release.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.textSecondary)
+
+        case .checking:
+            HStack(spacing: 9) {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(Theme.accent)
+                Text("Checking for updates…")
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Theme.textSecondary)
             }
-            Spacer()
+
+        case .upToDate:
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.success)
+                Text("You're up to date")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Theme.textPrimary)
+            }
+
+        case .updateAvailable(let latestVersion):
+            updateAvailableBanner(latestVersion)
         }
     }
+
+    private func updateAvailableBanner(_ latestVersion: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Version \(latestVersion) is available")
+                        .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Theme.textPrimary)
+                    Text("A newer release is available on GitHub.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+
+            Button {
+                openURL(UpdateChecker.releasesPage)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "safari")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("Open releases")
+                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                }
+                .foregroundStyle(Theme.accentText)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 7)
+                .background(Theme.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(Theme.accent.opacity(0.25), lineWidth: 1)
+        )
+    }
+
+    // MARK: - Building blocks
 
     private func infoCard<Content: View>(title: String,
                                          icon: String,
@@ -148,33 +270,19 @@ struct AboutView: View {
         .cardStyle(padding: 15)
     }
 
-    private func formatLine(name: String, ext: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(name)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Theme.textPrimary)
-                Spacer()
-                Text(ext)
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(Theme.textTertiary)
-            }
-            Text(detail)
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.textSecondary)
-        }
-    }
-
-    private func bullet(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Circle()
-                .fill(Theme.textTertiary)
-                .frame(width: 4, height: 4)
-                .padding(.top, 6)
+    private func toolRow(icon: String, text: String) -> some View {
+        HStack(alignment: .top, spacing: 9) {
+            Image(systemName: icon)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(Theme.textTertiary)
+                .frame(width: 16)
+                .padding(.top, 1)
             Text(text)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textSecondary)
-                .lineSpacing(2)
+                .lineSpacing(1.5)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
     }
 }

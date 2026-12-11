@@ -16,8 +16,8 @@ enum DetailTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .scene: return "3D"
-        case .speakers: return "Массивы"
-        case .venue: return "Зал"
+        case .speakers: return "Sources"
+        case .venue: return "Venue"
         }
     }
 
@@ -55,7 +55,7 @@ struct ProjectDetailView: View {
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                 }
-                .accessibilityLabel("Экспорт CSV")
+                .accessibilityLabel("Export CSV")
             }
         }
         .fileExporter(isPresented: $isExporting,
@@ -66,7 +66,7 @@ struct ProjectDetailView: View {
                 exportError = error.localizedDescription
             }
         }
-        .alert("Не удалось экспортировать",
+        .alert("Couldn't export",
                isPresented: Binding(get: { exportError != nil },
                                     set: { if !$0 { exportError = nil } })) {
             Button("OK", role: .cancel) { exportError = nil }
@@ -80,11 +80,6 @@ struct ProjectDetailView: View {
     private var metadataBar: some View {
         HStack(spacing: 8) {
             FormatBadge(format: project.format)
-            Text("\(project.rigCount) \(Format.plural(project.rigCount, "массив", "массива", "массивов"))")
-            Text("·")
-            Text("\(project.speakerCount) ГГ")
-            Text("·")
-            Text("\(project.venue.count) \(Format.plural(project.venue.count, "объект", "объекта", "объектов"))")
             Spacer(minLength: 0)
         }
         .font(.system(size: 11, weight: .medium))

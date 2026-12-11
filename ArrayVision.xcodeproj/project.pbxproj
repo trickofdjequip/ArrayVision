@@ -18,6 +18,7 @@
 		54A8C23C1766D63DC259C33E /* XMLNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6789026D669D6E763B084A7B /* XMLNode.swift */; };
 		63A589983ED78B995CAC45E8 /* SpeakerBoxDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693598A78701FDD60477FBC3 /* SpeakerBoxDatabase.swift */; };
 		74879CA65498495DAC1D5CB6 /* VenueListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 410C1E7583CD03FA75B101D3 /* VenueListView.swift */; };
+		74DCFA613509AA400BD618E3 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 638DE9D4EDF35B9E67E68981 /* UpdateChecker.swift */; };
 		8315652B7561484C2C1E48FA /* ArrayCalcParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E837E54052E1BA3F388B07A /* ArrayCalcParser.swift */; };
 		9BA62C2512D39CD823B0BF74 /* ProjectDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8931D8CB672E8632F8ED447D /* ProjectDetailView.swift */; };
 		B2322DD4A989BE2070E02A69 /* ProjectStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 793DE11BF61D75352D99B542 /* ProjectStore.swift */; };
@@ -49,6 +50,7 @@
 		410C1E7583CD03FA75B101D3 /* VenueListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VenueListView.swift; sourceTree = "<group>"; };
 		4E592884B37CCC34C51AE190 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		5ECB7EC4014D6BB62871763A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		638DE9D4EDF35B9E67E68981 /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		6789026D669D6E763B084A7B /* XMLNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XMLNode.swift; sourceTree = "<group>"; };
 		683DCE84C7DE5105C48F2F86 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
 		68E28A229A2FE7730EAE7CD9 /* SoundvisionParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundvisionParser.swift; sourceTree = "<group>"; };
@@ -164,6 +166,7 @@
 				750D9F5A94C81B00A621F699 /* RiggingFrameDatabase.swift */,
 				68E28A229A2FE7730EAE7CD9 /* SoundvisionParser.swift */,
 				693598A78701FDD60477FBC3 /* SpeakerBoxDatabase.swift */,
+				638DE9D4EDF35B9E67E68981 /* UpdateChecker.swift */,
 				6789026D669D6E763B084A7B /* XMLNode.swift */,
 			);
 			path = Core;
@@ -291,6 +294,7 @@
 				531DC0C60957A0439696391A /* SpeakerBoxGeometry.swift in Sources */,
 				3291D965548300CB1D7AAC6A /* SpeakerListView.swift in Sources */,
 				4D7057E4265A36A8620572AA /* Theme.swift in Sources */,
+				74DCFA613509AA400BD618E3 /* UpdateChecker.swift in Sources */,
 				74879CA65498495DAC1D5CB6 /* VenueListView.swift in Sources */,
 				54A8C23C1766D63DC259C33E /* XMLNode.swift in Sources */,
 			);
@@ -361,7 +365,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -376,7 +380,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -425,7 +429,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -446,7 +450,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

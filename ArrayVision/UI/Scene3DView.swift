@@ -59,6 +59,7 @@ struct Scene3DView: UIViewRepresentable {
 
         private weak var view: SCNView?
         private var projectID: UUID?
+        private var isSoundvision = false
         private var cameraNode: SCNNode?
         private var contentBounds: WorldBounds?
         private var focusBounds: WorldBounds?
@@ -171,6 +172,7 @@ struct Scene3DView: UIViewRepresentable {
 
         private func build(project: ProjectDocument, in view: SCNView, colorScheme: ColorScheme) {
             projectID = project.id
+            isSoundvision = project.format == .soundvision
             lastColorScheme = colorScheme
             isLight = colorScheme == .light
             needsInitialFrame = true
@@ -521,6 +523,7 @@ struct Scene3DView: UIViewRepresentable {
                 rigNames[rig.id] = rig.name
 
                 let sideMaterial = SCNMaterial()
+                sideMaterial.isDoubleSided = true
                 sideMaterial.lightingModel = .blinn
                 sideMaterial.diffuse.contents = color
                 sideMaterial.emission.contents = color
@@ -529,6 +532,7 @@ struct Scene3DView: UIViewRepresentable {
                 sideMaterial.shininess = 0.35
 
                 let frontMaterial = SCNMaterial()
+                frontMaterial.isDoubleSided = true
                 frontMaterial.lightingModel = .blinn
                 frontMaterial.diffuse.contents = color.withAlphaComponent(1).darkened(by: 0.38)
                 frontMaterial.emission.contents = color
@@ -536,6 +540,7 @@ struct Scene3DView: UIViewRepresentable {
                 frontMaterial.specular.contents = UIColor(white: 0.2, alpha: 1)
 
                 let frameMaterial = SCNMaterial()
+                frameMaterial.isDoubleSided = true
                 frameMaterial.lightingModel = .blinn
                 frameMaterial.diffuse.contents = isLight
                     ? UIColor(white: 0.52, alpha: 1)
@@ -559,29 +564,65 @@ struct Scene3DView: UIViewRepresentable {
 
                 var elementNodes: [SCNNode] = []
                 var topY = -Double.greatestFiniteMagnitude
-                let groupName = rig.group.isEmpty ? "Группа" : rig.group
+                let groupName = rig.group.isEmpty ? "Group" : rig.group
 
                 for element in rig.elements {
                     guard let position = element.position else { continue }
                     topY = max(topY, position.y)
 
                     let size = SpeakerBoxDatabase.size(for: element.model)
-                    let box = SpeakerBoxGeometry.make(size)
-                    box.materials = [frontMaterial, sideMaterial]
+                    // Ground stacks are counted from the bottom element: the
+                    // first cabinet sits on the floor and rotation pivots on
+                    // its front-bottom edge.
+                    let isGroundStack = rig.mounting?.contains("На полу") == true
+                    let isXSeries = element.model.uppercased().hasPrefix("X")
+                    let isJSub = element.model.uppercased()
+                        .replacingOccurrences(of: "-", with: "")
+                        .contains("JSUB")
+                    // ArrayCalc stores the front-face edge (top when flown,
+                    // bottom on the floor); Soundvision and X-Series store
+                    // the front-face centre. A flown d&b J-SUB is stored at
+                    // its rear-top edge and its body extends forward.
+                    var origin: SpeakerBoxGeometryOrigin
+                    if isSoundvision {
+                        origin = .center
+                    } else if isXSeries {
+                        origin = .center
+                    } else if isJSub && !isGroundStack {
+                        origin = .rearTop
+                    } else {
+                        origin = isGroundStack ? .bottom : .top
+                    }
+                    var nodeY = position.y
+                    // A cabinet rolled 90 degrees stands on its width, not on
+                    // its local front height. Centre it and lift it by half
+                    // the width so its bottom sits on the stored floor point.
+                    if !isSoundvision && isGroundStack {
+                        let roll = element.roll ?? 0
+                        let normalizedRoll = abs(roll.truncatingRemainder(dividingBy: 180))
+                        if abs(normalizedRoll - 90) < 1 {
+                            origin = .center
+                            nodeY += size.width / 2
+                        }
+                    }
+                    let tilt = element.tilt ?? 0
+                    let box = SpeakerBoxGeometry.make(size, origin: origin)
+                    box.materials = size.profile == nil ? [frontMaterial, sideMaterial] : [sideMaterial]
 
                     let node = SCNNode(geometry: box)
                     node.name = "elem:\(rig.id):\(element.id)"
                     node.categoryBitMask = 2
                     node.simdPosition = SIMD3<Float>(Float(position.x),
-                                                    Float(position.y),
+                                                    Float(nodeY),
                                                     Float(position.z))
-                    node.simdOrientation = orientation(pan: element.pan ?? 0,
-                                                       tilt: element.tilt ?? 0,
-                                                       roll: element.roll ?? 0)
+                    let quaternion = orientation(pan: element.pan ?? 0,
+                                                 tilt: tilt,
+                                                 roll: element.roll ?? 0)
+                    node.simdOrientation = quaternion
                     rigNode.addChildNode(node)
                     elementNodes.append(node)
 
-                    let outline = SpeakerBoxGeometry.make(size)
+                    let outline = SpeakerBoxGeometry.make(size, origin: origin)
                     let outlineMaterial = SCNMaterial()
                     outlineMaterial.lightingModel = .constant
                     outlineMaterial.fillMode = .lines
@@ -599,7 +640,8 @@ struct Scene3DView: UIViewRepresentable {
                     outlineNode.castsShadow = false
                     node.addChildNode(outlineNode)
 
-                    let aim = makeAimNode(material: aimMaterial, depth: size.depth)
+                    let aim = makeAimNode(material: aimMaterial,
+                                          frontOffset: origin == .rearTop ? Float(size.depth) : 0)
                     node.addChildNode(aim)
                     aimNodesByGroup[groupName, default: []].append(aim)
                 }
@@ -610,34 +652,89 @@ struct Scene3DView: UIViewRepresentable {
                        ($0.position?.y ?? 0) < ($1.position?.y ?? 0)
                    }),
                    let topPosition = top.position {
-                    let parts = RiggingFrameDatabase.parts(for: rigging)
+                    let parts = RiggingFrameDatabase.parts(for: rigging).filter { $0.style == .bumper }
                     if !parts.isEmpty {
                         let quaternion = orientation(pan: top.pan ?? 0,
                                                     tilt: top.tilt ?? 0,
                                                     roll: top.roll ?? 0)
                         let cabinetSize = SpeakerBoxDatabase.size(for: top.model)
-                        var offsetY = cabinetSize.height / 2
+                        let cabinetDepth = Float(cabinetSize.depth)
+                        let topIsJSub = top.model.uppercased()
+                            .replacingOccurrences(of: "-", with: "")
+                            .contains("JSUB")
+                        // ArrayCalc nodes sit on the anchor edge; Soundvision
+                        // nodes sit at the front-face centre. A flown J-SUB
+                        // anchor is its rear-top edge, so its body centre is
+                        // one half-depth forward.
+                        var offsetY = isSoundvision ? cabinetSize.height / 2 : 0
+                        let localZ: Float = (!isSoundvision && topIsJSub)
+                            ? cabinetDepth / 2
+                            : -cabinetDepth / 2
 
                         for part in parts {
                             offsetY += part.height / 2
-                            let localOffset = SIMD3<Float>(0, Float(offsetY), 0)
-                            let worldOffset = quaternion.act(localOffset)
-
-                            let frame = SCNBox(width: CGFloat(part.width),
-                                               height: CGFloat(part.height),
-                                               length: CGFloat(part.depth),
-                                               chamferRadius: 0.008)
-                            frame.materials = [frameMaterial]
-                            let frameNode = SCNNode(geometry: frame)
-                            frameNode.name = "frame:\(rig.id)"
-                            frameNode.categoryBitMask = 2
-                            frameNode.simdPosition = SIMD3<Float>(
-                                Float(topPosition.x) + worldOffset.x,
-                                Float(topPosition.y) + worldOffset.y,
-                                Float(topPosition.z) + worldOffset.z
+                            let localCenter = SIMD3<Float>(0, Float(offsetY), localZ)
+                            let worldCenter = quaternion.act(localCenter)
+                            let frameRoot = SCNNode()
+                            frameRoot.name = "frame:\(rig.id)"
+                            frameRoot.categoryBitMask = 2
+                            frameRoot.simdPosition = SIMD3<Float>(
+                                Float(topPosition.x) + worldCenter.x,
+                                Float(topPosition.y) + worldCenter.y,
+                                Float(topPosition.z) + worldCenter.z
                             )
-                            frameNode.simdOrientation = quaternion
-                            rigNode.addChildNode(frameNode)
+                            frameRoot.simdOrientation = quaternion
+
+                            func addFrameBox(width: Double, height: Double,
+                                             depth: Double, x: Float,
+                                             y: Float, z: Float) {
+                                let box = SCNBox(width: CGFloat(width),
+                                                 height: CGFloat(height),
+                                                 length: CGFloat(depth),
+                                                 chamferRadius: 0.006)
+                                box.materials = [frameMaterial]
+                                let node = SCNNode(geometry: box)
+                                node.position = SCNVector3(x, y, z)
+                                node.categoryBitMask = 2
+                                frameRoot.addChildNode(node)
+                            }
+
+                            if part.style == .bumper {
+                                let frontZ = cabinetDepth / 2
+                                let frameDepth = Float(part.depth)
+                                // Front crossbar.
+                                addFrameBox(width: part.width,
+                                            height: part.height,
+                                            depth: 0.08,
+                                            x: 0, y: 0,
+                                            z: frontZ - 0.04)
+                                // Two side arms extending backwards.
+                                let armWidth = 0.055
+                                let armX = Float(part.width / 2 - armWidth / 2)
+                                let armZ = frontZ - frameDepth / 2
+                                addFrameBox(width: armWidth,
+                                            height: part.height,
+                                            depth: part.depth,
+                                            x: -armX, y: 0, z: armZ)
+                                addFrameBox(width: armWidth,
+                                            height: part.height,
+                                            depth: part.depth,
+                                            x:  armX, y: 0, z: armZ)
+                                // Rear crossbar.
+                                addFrameBox(width: part.width,
+                                            height: part.height,
+                                            depth: 0.06,
+                                            x: 0, y: 0,
+                                            z: frontZ - frameDepth + 0.03)
+                            } else {
+                                addFrameBox(width: part.width,
+                                            height: part.height,
+                                            depth: part.depth,
+                                            x: 0, y: 0,
+                                            z: cabinetDepth / 2 - Float(part.depth) / 2)
+                            }
+
+                            rigNode.addChildNode(frameRoot)
                             offsetY += part.height / 2
                         }
                     }
@@ -652,14 +749,16 @@ struct Scene3DView: UIViewRepresentable {
             }
         }
 
-        private func makeAimNode(material: SCNMaterial, depth: Double) -> SCNNode {
+        private func makeAimNode(material: SCNMaterial, frontOffset: Float = 0) -> SCNNode {
             let root = SCNNode()
             root.categoryBitMask = 4
             root.renderingOrder = 50
 
             let shaftLength = aimLength * 0.76
             let headLength = aimLength * 0.24
-            let front = Float(depth / 2)
+            // Geometry origin is the center of the front face; rear-top
+            // cabinets carry the grille one depth forward.
+            let front = frontOffset
 
             let shaft = SCNCylinder(radius: aimRadius, height: CGFloat(shaftLength))
             shaft.radialSegmentCount = 6
@@ -717,16 +816,15 @@ struct Scene3DView: UIViewRepresentable {
 
             for (rigID, nodes) in rigNodes {
                 let selected = rigID == id
-                let scale: Float = selected ? 1.12 : 1.0
                 for node in nodes {
-                    node.scale = SCNVector3(scale, scale, scale)
+                    node.scale = SCNVector3(1, 1, 1)
                 }
                 if let materials = rigMaterials[rigID] {
                     for material in materials {
                         material.emission.contents = selected
                             ? selectedAccentColor
                             : material.diffuse.contents
-                        material.emission.intensity = selected ? 0.55 : (isLight ? 0.06 : 0.10)
+                        material.emission.intensity = selected ? 0.85 : (isLight ? 0.06 : 0.10)
                     }
                 }
                 if let aimMaterial = aimMaterials[rigID]?.first {

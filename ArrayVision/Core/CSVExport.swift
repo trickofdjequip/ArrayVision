@@ -2,11 +2,11 @@ import Foundation
 
 extension ProjectDocument {
     /// Semicolon-separated CSV with a UTF-8 BOM so it opens cleanly in
-    /// Excel/Numbers with Russian locale settings.
+    /// Excel/Numbers.
     func csvRepresentation() -> String {
-        let header = ["Группа", "Массив", "Тип", "Модель", "№",
-                      "X", "Y", "Z", "Гор.", "Верт.", "Поворот",
-                      "Сплей", "Суммарный", "Задержка, мс", "Уровень, дБ", "Mute"]
+        let header = ["Group", "Array", "Type", "Model", "No.",
+                      "X", "Y", "Z", "Horiz.", "Vert.", "Roll",
+                      "Splay", "Cumulative", "Delay, ms", "Level, dB", "Mute"]
 
         var lines: [String] = ["\u{FEFF}" + header.joined(separator: ";")]
 

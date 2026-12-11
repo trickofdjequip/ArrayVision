@@ -8,7 +8,7 @@ struct VenueListView: View {
         var order: [String] = []
         var grouped: [String: [VenueMesh]] = [:]
         for mesh in project.venue {
-            let group = mesh.group.isEmpty ? "Зал" : mesh.group
+            let group = mesh.group.isEmpty ? "Venue" : mesh.group
             if grouped[group] == nil { order.append(group) }
             grouped[group, default: []].append(mesh)
         }
@@ -49,18 +49,18 @@ struct VenueListView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Зал")
+                Text("Venue")
                     .font(.system(size: 21, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.textPrimary)
                 Spacer()
-                Text("\(project.venue.count) \(Format.plural(project.venue.count, "объект", "объекта", "объектов"))")
+                Text(Format.count(project.venue.count, "object", "objects"))
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.textSecondary)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
                     .background(Theme.fill, in: Capsule())
             }
-            Text("\(triangleCount) \(Format.plural(triangleCount, "треугольник", "треугольника", "треугольников")) · геометрия зала и зрительских зон")
+            Text("\(Format.count(triangleCount, "triangle", "triangles")) · venue geometry and audience areas")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.textTertiary)
         }
@@ -73,7 +73,7 @@ struct VenueListView: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.accentWarm)
-                Text("Замечания при чтении")
+                Text("Import warnings")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.accentWarm)
             }
@@ -100,7 +100,7 @@ struct VenueListView: View {
                 Image(systemName: "doc.text")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.accent)
-                Text("О проекте")
+                Text("About project")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.textPrimary)
                 Spacer()
@@ -108,19 +108,19 @@ struct VenueListView: View {
             }
 
             if let author = project.author, !author.isEmpty {
-                infoRow("Автор", author)
+                infoRow("Author", author)
             }
-            infoRow("Файл", project.sourceFileName)
+            infoRow("File", project.sourceFileName)
             if let version = project.appVersion, !version.isEmpty {
-                infoRow("Версия программы", version)
+                infoRow("App version", version)
             }
             if let modified = project.modifiedAt {
-                infoRow("Изменён", Format.date(modified))
+                infoRow("Modified", Format.date(modified))
             }
-            infoRow("Импортирован", Format.date(project.importedAt))
+            infoRow("Imported", Format.date(project.importedAt))
             if let comment = project.comment, !comment.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Комментарий")
+                    Text("Comment")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(Theme.textTertiary)
                     Text(comment)
@@ -153,10 +153,10 @@ struct VenueListView: View {
             Image(systemName: "building.columns")
                 .font(.system(size: 24, weight: .light))
                 .foregroundStyle(Theme.textTertiary)
-            Text("Геометрия зала не найдена")
+            Text("No venue geometry found")
                 .font(.system(size: 13.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(Theme.textSecondary)
-            Text("В проекте есть только громкоговорители.")
+            Text("This project contains only loudspeakers.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.textTertiary)
         }
@@ -214,7 +214,7 @@ struct VenueListView: View {
                                 .foregroundStyle(Theme.textSecondary)
                             Text("·")
                                 .foregroundStyle(Theme.textTertiary)
-                            Text("\(mesh.triangleCount) треуг.")
+                            Text("\(mesh.triangleCount) tris.")
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(Theme.textTertiary)
                         }
@@ -246,19 +246,19 @@ struct VenueListView: View {
                     .padding(.horizontal, 12)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    detailRow("Тип", mesh.kind.title)
-                    detailRow("Группа", mesh.group)
-                    detailRow("Вершины", "\(mesh.points.count)")
-                    detailRow("Треугольники", "\(mesh.triangleCount)")
+                    detailRow("Type", mesh.kind.title)
+                    detailRow("Group", mesh.group)
+                    detailRow("Vertices", "\(mesh.points.count)")
+                    detailRow("Triangles", "\(mesh.triangleCount)")
                     if let bounds {
-                        detailRow("Ширина", "\(Format.number(bounds.size.x)) м")
-                        detailRow("Глубина", "\(Format.number(bounds.size.z)) м")
-                        detailRow("Высота", "\(Format.number(bounds.size.y)) м")
-                        detailRow("Центр", Format.coordinate(bounds.center) + " м")
+                        detailRow("Width", "\(Format.number(bounds.size.x)) m")
+                        detailRow("Depth", "\(Format.number(bounds.size.z)) m")
+                        detailRow("Height", "\(Format.number(bounds.size.y)) m")
+                        detailRow("Center", Format.coordinate(bounds.center) + " m")
                     }
                     if let color = mesh.color {
                         HStack(spacing: 6) {
-                            Text("Цвет")
+                            Text("Color")
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(Theme.textTertiary)
                                 .frame(width: 72, alignment: .leading)
@@ -304,6 +304,6 @@ struct VenueListView: View {
     }
 
     private func sizeText(_ size: ScenePoint) -> String {
-        "\(Format.number(size.x, digits: 1))×\(Format.number(size.z, digits: 1))×\(Format.number(size.y, digits: 1)) м"
+        "\(Format.number(size.x, digits: 1))×\(Format.number(size.z, digits: 1))×\(Format.number(size.y, digits: 1)) m"
     }
 }

@@ -129,17 +129,17 @@ enum ParserError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .malformedXML(let detail):
-            return "Не удалось прочитать XML проекта." + (detail.map { " \($0)" } ?? "")
+            return "Couldn't read the project XML." + (detail.map { " \($0)" } ?? "")
         case .notAProject:
-            return "Файл не содержит проект Soundvision."
+            return "The file doesn't contain a Soundvision project."
         case .unsupportedFormat(let ext):
-            return "Формат «.\(ext)» не поддерживается."
+            return "The “.\(ext)” format isn't supported."
         case .nothingToRead(let detail):
             return detail
         case .database(let detail):
-            return "Ошибка базы данных проекта: \(detail)"
+            return "Project database error: \(detail)"
         case .fileRead(let detail):
-            return "Не удалось прочитать файл: \(detail)"
+            return "Couldn't read the file: \(detail)"
         }
     }
 }

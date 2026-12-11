@@ -47,7 +47,7 @@ struct SoundvisionParser {
         }
 
         if rigs.isEmpty && meshes.isEmpty {
-            throw ParserError.nothingToRead("В проекте Soundvision не найден ни зал, ни громкоговорители.")
+            throw ParserError.nothingToRead("No venue or loudspeakers found in the Soundvision project.")
         }
 
         return ProjectDocument(id: UUID(),
@@ -75,7 +75,7 @@ struct SoundvisionParser {
                                        warnings: inout [String]) {
         switch node.name {
         case "group":
-            let name = node.firstText("name") ?? "Зал"
+            let name = node.firstText("name") ?? "Venue"
             let group = inheritedGroup.map { "\($0) / \(name)" } ?? name
             if groupColorIndex[group] == nil {
                 groupColorIndex[group] = nextColorIndex
@@ -95,14 +95,14 @@ struct SoundvisionParser {
         case "surface":
             guard isVisible(node) else { return }
             guard let mesh = surfaceMesh(node,
-                                         group: inheritedGroup ?? "Зал",
+                                         group: inheritedGroup ?? "Venue",
                                          counter: meshCounter) else { return }
             meshes.append(mesh)
             meshCounter += 1
 
         case "balcony":
             guard isVisible(node) else { return }
-            let group = inheritedGroup ?? "Зал"
+            let group = inheritedGroup ?? "Venue"
             if let mesh = balconyMesh(node,
                                       group: group,
                                       counter: meshCounter,
@@ -113,7 +113,7 @@ struct SoundvisionParser {
 
         case "revolution":
             guard isVisible(node) else { return }
-            let group = inheritedGroup ?? "Зал"
+            let group = inheritedGroup ?? "Venue"
             if let mesh = revolutionMesh(node,
                                          group: group,
                                          counter: meshCounter,
@@ -136,6 +136,14 @@ struct SoundvisionParser {
                 }
             }
         }
+    }
+
+    /// Sources use <visible> as the real hide flag; <enabled> only excludes
+    /// them from acoustic calculation and must not remove them from 3D.
+    private static func isSourceVisible(_ node: XMLNode) -> Bool {
+        if let visible = node.first("visible")?.boolValue, !visible { return false }
+        if let disabled = node.first("disabled")?.boolValue, disabled { return false }
+        return true
     }
 
     private static func isVisible(_ node: XMLNode) -> Bool {
@@ -170,7 +178,7 @@ struct SoundvisionParser {
         let triangles = PolygonTriangulator.triangulate(points)
         guard !triangles.isEmpty else { return nil }
         return VenueMesh(id: "sv-\(counter)",
-                         name: node.firstText("name") ?? "Поверхность",
+                         name: node.firstText("name") ?? "Surface",
                          group: group,
                          kind: .surface,
                          points: points,
@@ -206,7 +214,7 @@ struct SoundvisionParser {
         if curved {
             let sinHalf = widthDelta / (2 * depthSpan)
             if abs(sinHalf) > 1 + 1e-7 {
-                warnings.append("Балкон «\(node.firstText("name") ?? "")» имеет некорректную геометрию.")
+                warnings.append("Balcony \"\(node.firstText("name") ?? "")\" has invalid geometry.")
                 return nil
             }
             let clamped = min(1, max(-1, sinHalf))
@@ -262,7 +270,7 @@ struct SoundvisionParser {
 
         guard !triangles.isEmpty else { return nil }
         return VenueMesh(id: "sv-\(counter)",
-                         name: node.firstText("name") ?? "Балкон",
+                         name: node.firstText("name") ?? "Balcony",
                          group: group,
                          kind: .balcony,
                          points: points,
@@ -333,7 +341,7 @@ struct SoundvisionParser {
 
         guard !triangles.isEmpty else { return nil }
         return VenueMesh(id: "sv-\(counter)",
-                         name: node.firstText("name") ?? "Тело вращения",
+                         name: node.firstText("name") ?? "Revolved solid",
                          group: group,
                          kind: .revolution,
                          points: points,
@@ -448,7 +456,7 @@ struct SoundvisionParser {
                                            nextColorIndex: inout Int,
                                            amplifierLinks: [String: [AmplifierLink]],
                                            warnings: inout [String]) {
-        let name = group.firstText("name") ?? "Группа"
+        let name = group.firstText("name") ?? "Group"
         let fullName = parentName.map { "\($0) / \(name)" } ?? name
         let colorIndex: Int
         if let existing = groupColorIndex[fullName] {
@@ -463,6 +471,7 @@ struct SoundvisionParser {
         for child in children.children {
             switch child.name {
             case "cluster":
+                guard isSourceVisible(child) else { continue }
                 if let rig = clusterRig(child,
                                         group: fullName,
                                         colorIndex: colorIndex,
@@ -506,17 +515,24 @@ struct SoundvisionParser {
         }
 
         let configuration = cluster.firstText("configuration") ?? ""
+        let deploymentOrientation = Int(cluster.firstText("deployment_orientation") ?? "0") ?? 0
+        let isHorizontalDeployment = deploymentOrientation == 1 ||
+            configuration.hasPrefix("horizontal")
         let isFlown = configuration.contains("flown") || configuration.contains("hang")
         let mounting = configuration.contains("stack") ? "На полу" : (isFlown ? "Подвес" : nil)
 
         var elements: [SpeakerElement] = []
+        var reversedIndices: Set<Int> = []
         var cursor = position.simd
         var cumulativeSplay = 0.0
         var index = 0
 
         for elementIndex in enclosureIndices {
             let element = allElements[elementIndex]
-            let model = element.firstText("model") ?? cluster.firstText("model") ?? "—"
+            let model = SpeakerBoxDatabase.canonicalModel(element.firstText("model") ?? cluster.firstText("model") ?? "—")
+            let elementConfiguration = element.firstText("configuration") ?? ""
+            let reversed = elementConfiguration.lowercased().contains("cardioid")
+            let elementPan = pan + (reversed ? 180 : 0)
             let size = SpeakerBoxDatabase.size(for: model)
 
             var splay: Double?
@@ -528,18 +544,35 @@ struct SoundvisionParser {
                 }
             }
 
-            let elementTilt = tilt + cumulativeSplay
+            let stackSiteOffset = SpeakerBoxDatabase.stackSiteOffset(for: model,
+                                                                     horizontal: isHorizontalDeployment)
+            let elementTilt = tilt + cumulativeSplay - stackSiteOffset
             let quaternion = orientationQuaternion(pan: pan, tilt: elementTilt, roll: roll)
             let stepDirection = quaternion.act(SIMD3<Double>(0, isFlown ? -1 : 1, 0))
-            let center = cursor + stepDirection * (size.height / 2)
-            cursor += stepDirection * size.height
+            let isXPointSource = model.uppercased().hasPrefix("X")
+            let center = isXPointSource
+                ? cursor
+                : cursor + stepDirection * (size.height / 2)
 
+            // K1 is stacked at the rear edge: the rear faces open by
+            // depth*tan(splay) and the hinge gap is ~4.6 mm.
+            var stackPitch = SpeakerBoxDatabase.stackPitch(for: model) ?? size.height
+            if model.uppercased().hasPrefix("K1") {
+                let nextIndex = elementIndex + 1
+                let nextSplay = nextIndex < interAngles.count ? (interAngles[nextIndex] ?? 0) : 0
+                stackPitch += 0.0046 + size.depth * tan(abs(nextSplay) * .pi / 180)
+            }
+            if !isXPointSource {
+                cursor += stepDirection * stackPitch
+            }
+
+            if reversed { reversedIndices.insert(index) }
             elements.append(SpeakerElement(id: "\(group)-\(index)",
                                            index: index + 1,
                                            model: model,
                                            position: ScenePoint(center),
                                            nativePosition: nil,
-                                           pan: pan,
+                                           pan: elementPan,
                                            tilt: elementTilt,
                                            roll: roll,
                                            nativeTilt: elementTilt,
@@ -566,12 +599,44 @@ struct SoundvisionParser {
             }
         }
 
-        let model = cluster.firstText("model") ?? elements.first?.model ?? "—"
+        // Subwoofer columns are parallel stacks, not one tall column.
+        let columnCount = max(1, Int(cluster.firstText("num_columns") ?? "1") ?? 1)
+        if columnCount > 1, elements.count % columnCount == 0 {
+            let rows = elements.count / columnCount
+            let baseQuaternion = orientationQuaternion(pan: pan, tilt: tilt, roll: roll)
+            for index in elements.indices {
+                let column = index / rows
+                let row = index % rows
+                let size = SpeakerBoxDatabase.size(for: elements[index].model)
+                let x = (Double(column) - Double(columnCount - 1) / 2) * size.width
+                let y = isFlown
+                    ? -(size.height / 2 + Double(row) * size.height)
+                    :  (size.height / 2 + Double(row) * size.height)
+                let local = SIMD3<Double>(x, y, 0)
+                let rotated = baseQuaternion.act(local)
+                elements[index].position = ScenePoint(position.simd + rotated)
+            }
+        }
+
+        if !reversedIndices.isEmpty {
+            // Reversed cardioids keep the same footprint; shift them in the
+            // horizontal plane only, never along the tilted array axis.
+            let baseQuaternion = orientationQuaternion(pan: pan, tilt: 0, roll: 0)
+            for index in reversedIndices {
+                guard index < elements.count,
+                      let elementPosition = elements[index].position else { continue }
+                let size = SpeakerBoxDatabase.size(for: elements[index].model)
+                let shift = baseQuaternion.act(SIMD3<Double>(0, 0, -size.depth))
+                elements[index].position = ScenePoint(elementPosition.simd + shift)
+            }
+        }
+
+        let model = SpeakerBoxDatabase.canonicalModel(cluster.firstText("model") ?? elements.first?.model ?? "—")
         let kind: String
         if elements.count > 1 {
-            kind = SpeakerBoxDatabase.isSubwoofer(model) ? "Сабуферная группа" : "Линейный массив"
+            kind = SpeakerBoxDatabase.isSubwoofer(model) ? "Subwoofer group" : "Line array"
         } else {
-            kind = SpeakerBoxDatabase.isSubwoofer(model) ? "Сабуфер" : "Точечный источник"
+            kind = SpeakerBoxDatabase.isSubwoofer(model) ? "Subwoofer" : "Point source"
         }
 
         let uid = cluster.firstText("uid")
@@ -582,24 +647,24 @@ struct SoundvisionParser {
 
         var notes: [String] = []
         if cumulativeSplay > 0.0001 {
-            notes.append("Суммарный сплей: \(Format.number(cumulativeSplay))°")
+            notes.append("Total splay: \(Format.number(cumulativeSplay))°")
         }
         if let acoustics = cluster.first("acoustics") {
             if let delay = acoustics.first("delay")?.doubleValue, abs(delay) > 0.0000001 {
-                notes.append("Задержка: \(Format.number(delay * 1000)) мс")
+                notes.append("Delay: \(Format.number(delay * 1000)) ms")
             }
             if let gain = acoustics.first("gain")?.doubleValue, abs(gain) > 0.0000001 {
-                notes.append("Уровень: \(Format.number(gain)) дБ")
+                notes.append("Level: \(Format.number(gain)) dB")
             }
         }
         if elements.contains(where: { $0.positionIsEstimated }) {
-            notes.append("Позиции кабинетов рассчитаны приблизительно: Soundvision хранит позицию кластера и углы.")
+            notes.append("Cabinet positions are estimated: Soundvision stores the cluster position and angles.")
         }
 
         let rigging = soundvisionRigging(cluster: cluster, elementsNode: elementsNode)
 
         return Rig(id: rigID,
-                   name: cluster.firstText("name") ?? "Массив",
+                   name: cluster.firstText("name") ?? "Array",
                    group: group,
                    model: model,
                    kind: kind,
@@ -675,13 +740,13 @@ struct SoundvisionParser {
                     .dropFirst("flown".count)
                     .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
                     .replacingOccurrences(of: "_", with: " ")
-                configuration = rest.isEmpty ? "Подвес" : "Подвес · \(rest)"
+                configuration = rest.isEmpty ? "Flown" : "Flown · \(rest)"
             } else if rawConfiguration.hasPrefix("stacked") {
                 let rest = rawConfiguration
                     .dropFirst("stacked".count)
                     .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
                     .replacingOccurrences(of: "_", with: " ")
-                configuration = rest.isEmpty ? "Стек" : "Стек · \(rest)"
+                configuration = rest.isEmpty ? "Stacked" : "Stacked · \(rest)"
             } else {
                 configuration = rawConfiguration.replacingOccurrences(of: "_", with: " ")
             }

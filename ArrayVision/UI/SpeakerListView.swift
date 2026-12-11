@@ -32,7 +32,7 @@ struct SpeakerListView: View {
 
         let ungrouped = project.rigs.filter { $0.group.isEmpty }
         if !ungrouped.isEmpty {
-            result.append(GroupSection(name: "Без группы",
+            result.append(GroupSection(name: "Ungrouped",
                                        rigs: ungrouped,
                                        colorIndex: ungrouped[0].colorIndex))
         }
@@ -78,7 +78,7 @@ struct SpeakerListView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Громкоговорители")
+                Text("Loudspeakers")
                     .font(.system(size: 21, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.textPrimary)
                 Spacer()
@@ -90,10 +90,6 @@ struct SpeakerListView: View {
                     .padding(.vertical, 4)
                     .background(Theme.accent.opacity(0.12), in: Capsule())
             }
-            Text("Координаты и углы в системе проекта · \(project.format.coordinateHint)")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.textTertiary)
-                .lineSpacing(1)
         }
         .padding(.top, 2)
     }
@@ -103,7 +99,7 @@ struct SpeakerListView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.textTertiary)
-            TextField("Поиск по массивам и моделям", text: $search)
+            TextField("Search sources and models", text: $search)
                 .font(.system(size: 13))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -133,10 +129,10 @@ struct SpeakerListView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 24, weight: .light))
                 .foregroundStyle(Theme.textTertiary)
-            Text("Ничего не найдено")
+            Text("No results")
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
                 .foregroundStyle(Theme.textSecondary)
-            Text("Попробуйте изменить запрос.")
+            Text("Try a different search.")
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textTertiary)
         }
@@ -150,10 +146,10 @@ struct SpeakerListView: View {
             Image(systemName: "hifispeaker")
                 .font(.system(size: 24, weight: .light))
                 .foregroundStyle(Theme.textTertiary)
-            Text("Громкоговорители не найдены")
+            Text("No loudspeakers found")
                 .font(.system(size: 13.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(Theme.textSecondary)
-            Text("В этом проекте есть только геометрия зала.")
+            Text("This project contains only venue geometry.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.textTertiary)
         }
@@ -242,7 +238,7 @@ struct SpeakerListView: View {
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.textTertiary)
                                 .lineLimit(1)
-                            if let mounting = rig.mounting {
+                            if let mounting = rig.displayMounting {
                                 Text("·")
                                     .foregroundStyle(Theme.textTertiary)
                                 Text(mounting)
@@ -258,9 +254,9 @@ struct SpeakerListView: View {
                         }
 
                         HStack(spacing: 10) {
-                            angleChip("Гор.", rig.pan)
-                            angleChip("Верт.", rig.nativeTilt)
-                            angleChip("Поворот", rig.roll)
+                            angleChip("Horiz.", rig.pan)
+                            angleChip("Vert.", rig.nativeTilt)
+                            angleChip("Roll", rig.roll)
                         }
 
                         if project.format == .arrayCalc,
@@ -268,7 +264,7 @@ struct SpeakerListView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "link")
                                     .font(.system(size: 8, weight: .semibold))
-                                Text("Σ сплей")
+                                Text("Σ splay")
                                     .font(.system(size: 8.5, weight: .medium))
                                 Text(Format.angle(total))
                                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
@@ -322,7 +318,7 @@ struct SpeakerListView: View {
                     Button {
                         onShowIn3D(rig)
                     } label: {
-                        Label("Показать в 3D", systemImage: "cube.transparent")
+                        Label("Show in 3D", systemImage: "cube.transparent")
                             .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(color)
                             .frame(maxWidth: .infinity)
@@ -407,12 +403,12 @@ struct SpeakerListView: View {
                 Image(systemName: "rectangle.topthird.inset.filled")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(color)
-                Text("Рама и подвес")
+                Text("Rigging & frame")
                     .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()
                 if rigging.inverted {
-                    Text("инверсия")
+                    Text("inverted")
                         .font(.system(size: 8, weight: .semibold, design: .rounded))
                         .foregroundStyle(Theme.accentWarm)
                         .padding(.horizontal, 5)
@@ -457,7 +453,7 @@ struct SpeakerListView: View {
         if let name = rigging.frameName { parts.append(name) }
         if let angle = rigging.frameAngle { parts.append(Format.angle(angle)) }
         if let weight = rigging.totalWeight {
-            parts.append("\(Format.number(weight, digits: 1)) кг")
+            parts.append("\(Format.number(weight, digits: 1)) kg")
         }
         return parts.isEmpty ? "—" : parts.joined(separator: " · ")
     }
@@ -479,7 +475,7 @@ struct SpeakerListView: View {
 
     private func soundvisionHoleText(_ rigging: RiggingInfo) -> String {
         guard let hole = rigging.hole, !hole.isEmpty else { return "—" }
-        if let number = rigging.holeNumber { return "№\(number)" }
+        if let number = rigging.holeNumber { return "No. \(number)" }
         return hole
     }
 
@@ -493,14 +489,14 @@ struct SpeakerListView: View {
 
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                Text("Кабинеты")
+                Text("Cabinets")
                     .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.textTertiary)
                 if !chains.isEmpty {
                     HStack(spacing: 3) {
                         Image(systemName: "link")
                             .font(.system(size: 8, weight: .semibold))
-                        Text("Цепочки усиления")
+                        Text("Amplifier chains")
                             .font(.system(size: 9, weight: .medium, design: .rounded))
                         Text("\(chains.count)")
                             .font(.system(size: 8.5, weight: .bold, design: .rounded))
@@ -520,7 +516,7 @@ struct SpeakerListView: View {
                         }
                     } label: {
                         HStack(spacing: 3) {
-                            Text(detailed ? "Кратко" : "Подробно")
+                            Text(detailed ? "Summary" : "Details")
                                 .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                             Image(systemName: detailed ? "chevron.up" : "chevron.down")
                                 .font(.system(size: 7, weight: .bold))
@@ -537,23 +533,23 @@ struct SpeakerListView: View {
                     HStack(spacing: 0) {
                         Color.clear.frame(width: 10)
                         tableCell("#", width: 24, header: true, alignment: .leading)
-                        tableCell("Модель", width: 68, header: true, alignment: .leading)
-                        tableCell("Сплей", width: 46, header: true)
+                        tableCell("Model", width: 68, header: true, alignment: .leading)
+                        tableCell("Splay", width: 46, header: true)
                         if isSoundvision {
-                            tableCell("Суммарн.", width: 62, header: true)
+                            tableCell("Cumul.", width: 62, header: true)
                         } else if detailed {
                             tableCell("X", width: 52, header: true)
                             tableCell("Y", width: 52, header: true)
                             tableCell("Z", width: 52, header: true)
-                            tableCell("Гор.", width: 46, header: true)
-                            tableCell("Верт.", width: 48, header: true)
-                            tableCell("Поворот", width: 54, header: true)
+                            tableCell("Horiz.", width: 46, header: true)
+                            tableCell("Vert.", width: 48, header: true)
+                            tableCell("Roll", width: 54, header: true)
                         } else {
-                            tableCell("Верт.", width: 52, header: true)
+                            tableCell("Vert.", width: 52, header: true)
                         }
                         if showDelay {
-                            tableCell("Задерж.", width: 50, header: true)
-                            tableCell("Уровень", width: 50, header: true)
+                            tableCell("Delay", width: 50, header: true)
+                            tableCell("Level", width: 50, header: true)
                         }
                     }
                     .padding(.vertical, 6)

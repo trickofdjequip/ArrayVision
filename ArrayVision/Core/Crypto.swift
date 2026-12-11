@@ -9,11 +9,11 @@ enum DecryptionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .failed(let status):
-            return "Не удалось расшифровать файл (код \(status))."
+            return "Couldn't decrypt the file (code \(status))."
         case .emptyResult:
-            return "Файл пуст или повреждён."
+            return "The file is empty or damaged."
         case .notXML:
-            return "После расшифровки файл не похож на XML-проект."
+            return "The decrypted file doesn't look like an XML project."
         }
     }
 }

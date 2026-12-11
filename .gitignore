@@ -16,3 +16,8 @@ ArrayVision.xcodeproj/project.xcworkspace/xcuserdata/
 *.xmlp
 *.dbpr
 *.xml
+*.dxf
+*.dwg
+*.stp
+*.step
+*.pdf

@@ -136,7 +136,7 @@ final class ProjectStore: ObservableObject {
             let data = try encoder.encode(projects)
             try data.write(to: projectsURL, options: .atomic)
         } catch {
-            lastError = "Не удалось сохранить проекты: \(error.localizedDescription)"
+            lastError = "Couldn't save projects: \(error.localizedDescription)"
         }
     }
 }

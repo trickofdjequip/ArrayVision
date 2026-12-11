@@ -37,8 +37,8 @@ enum ProjectFormat: String, Codable, CaseIterable, Sendable {
 
     var coordinateHint: String {
         switch self {
-        case .soundvision: return "X — поперечная ось, Y — глубина, Z — высота"
-        case .arrayCalc: return "X — глубина, Y — поперечная ось, Z — высота"
+        case .soundvision: return "X — width, Y — depth, Z — height"
+        case .arrayCalc: return "X — depth, Y — width, Z — height"
         }
     }
 }
@@ -97,23 +97,23 @@ enum VenueKind: String, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .plane: return "Плоскость"
-        case .box: return "Объём"
-        case .surface: return "Поверхность"
-        case .balcony: return "Балкон / зрительская зона"
-        case .revolution: return "Тело вращения"
-        case .other: return "Объект"
+        case .plane: return "Plane"
+        case .box: return "Volume"
+        case .surface: return "Surface"
+        case .balcony: return "Balcony / audience area"
+        case .revolution: return "Revolved solid"
+        case .other: return "Object"
         }
     }
 
     var shortTitle: String {
         switch self {
-        case .plane: return "Плоскость"
-        case .box: return "Объём"
-        case .surface: return "Поверхность"
-        case .balcony: return "Балкон"
-        case .revolution: return "Вращение"
-        case .other: return "Объект"
+        case .plane: return "Plane"
+        case .box: return "Volume"
+        case .surface: return "Surface"
+        case .balcony: return "Balcony"
+        case .revolution: return "Revolved"
+        case .other: return "Object"
         }
     }
 }
@@ -193,6 +193,15 @@ struct Rig: Codable, Identifiable, Sendable {
 
     var hasDetailedCoordinates: Bool {
         elements.contains { $0.nativePosition != nil }
+    }
+
+    /// Display-only mounting label. The stored values stay in the source
+    /// project's terms because 3D placement checks them with `contains`.
+    var displayMounting: String? {
+        guard let mounting else { return nil }
+        if mounting.contains("На полу") { return "Ground" }
+        if mounting.contains("Подвес") { return "Flown" }
+        return mounting
     }
 }
 
@@ -334,7 +343,7 @@ struct WorldBounds {
 // MARK: - Formatting helpers
 
 enum Format {
-    static let ru = Locale(identifier: "ru_RU")
+    static let en = Locale(identifier: "en_US")
 
     static func number(_ value: Double, digits: Int = 2) -> String {
         guard value.isFinite else { return "—" }
@@ -369,18 +378,12 @@ enum Format {
     static func date(_ date: Date?) -> String {
         guard let date else { return "—" }
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ru_RU")
-        formatter.dateFormat = "d MMM yyyy"
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.dateFormat = "MMM d, yyyy"
         return formatter.string(from: date)
     }
 
-    static func plural(_ count: Int, _ one: String, _ few: String, _ many: String) -> String {
-        let value = abs(count) % 100
-        if (11...14).contains(value) { return many }
-        switch value % 10 {
-        case 1: return one
-        case 2...4: return few
-        default: return many
-        }
+    static func count(_ count: Int, _ singular: String, _ plural: String) -> String {
+        "\(count) \(count == 1 ? singular : plural)"
     }
 }
