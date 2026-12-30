@@ -4,7 +4,7 @@ import Combine
 @MainActor
 final class ProjectStore: ObservableObject {
     /// Bump when parsing/geometry rules change so cached projects are rebuilt.
-    static let currentDataVersion = 2
+    static let currentDataVersion = 15
 
     @Published private(set) var projects: [ProjectDocument] = []
     @Published var isImporting = false

@@ -3,6 +3,7 @@ import SwiftUI
 struct SpeakerListView: View {
     let project: ProjectDocument
     @Binding var selectedRigID: String?
+    @Binding var dataRequest: RigFocus?
     let onShowIn3D: (Rig) -> Void
 
     @State private var search = ""
@@ -63,12 +64,46 @@ struct SpeakerListView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .onAppear {
+                handleDataRequest(proxy)
+            }
             .onChange(of: selectedRigID) { _, newValue in
                 guard let newValue else { return }
                 expanded.insert(newValue)
                 withAnimation(.easeInOut(duration: 0.25)) {
                     proxy.scrollTo("rig-\(newValue)", anchor: .top)
                 }
+            }
+            .onChange(of: dataRequest) { _, _ in
+                handleDataRequest(proxy)
+            }
+        }
+    }
+
+    private func handleDataRequest(_ proxy: ScrollViewProxy) {
+        guard let request = dataRequest else { return }
+        // Consume immediately so `.onAppear` and `.onChange(of: dataRequest)`
+        // cannot run the same request twice.
+        dataRequest = nil
+        let rigID = request.rigID
+        let groupName = project.rig(withID: rigID)?.group ?? ""
+
+        // Clear the filter so the requested rig is definitely rendered,
+        // expand it and switch its table to the detailed mode.
+        search = ""
+        expanded.insert(rigID)
+        detailedTables.insert(rigID)
+
+        Task { @MainActor in
+            // Let SwiftUI rebuild the list (filter cleared, card expanded)
+            // before scrolling. Jump to the group first, then align the rig.
+            if !groupName.isEmpty {
+                try? await Task.sleep(nanoseconds: 60_000_000)
+                proxy.scrollTo("group-\(groupName)", anchor: .top)
+            }
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            withAnimation(.easeInOut(duration: 0.25)) {
+                proxy.scrollTo("rig-\(rigID)", anchor: .top)
             }
         }
     }
@@ -179,6 +214,7 @@ struct SpeakerListView: View {
                     .id("rig-\(rig.id)")
             }
         }
+        .id("group-\(section.name)")
     }
 
     // MARK: - Rig card
@@ -247,18 +283,6 @@ struct SpeakerListView: View {
                             }
                         }
 
-                        HStack(spacing: 10) {
-                            coordinateChip("X", rig.nativePosition?.x)
-                            coordinateChip("Y", rig.nativePosition?.y)
-                            coordinateChip("Z", rig.nativePosition?.z)
-                        }
-
-                        HStack(spacing: 10) {
-                            angleChip("Horiz.", rig.pan)
-                            angleChip("Vert.", rig.nativeTilt)
-                            angleChip("Roll", rig.roll)
-                        }
-
                         if project.format == .arrayCalc,
                            let total = totalSplay(rig), total > 0.01 {
                             HStack(spacing: 4) {
@@ -290,29 +314,37 @@ struct SpeakerListView: View {
                     .padding(.horizontal, 12)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    elementTable(rig,
-                                 detailed: project.format == .arrayCalc &&
-                                     detailedTables.contains(rig.id))
-
                     if let rigging = rig.rigging, !rigging.isEmpty {
                         riggingView(rigging, color: color)
                     }
 
-                    if !rig.notes.isEmpty {
-                        VStack(alignment: .leading, spacing: 5) {
-                            ForEach(rig.notes, id: \.self) { note in
-                                HStack(alignment: .top, spacing: 6) {
-                                    Circle()
-                                        .fill(Theme.textTertiary)
-                                        .frame(width: 3.5, height: 3.5)
-                                        .padding(.top, 5)
-                                    Text(note)
-                                        .font(.system(size: 10.5))
-                                        .foregroundStyle(Theme.textTertiary)
-                                        .lineSpacing(1)
-                                }
-                            }
+                    HStack(spacing: 10) {
+                        angleChip("Horiz.", rig.pan)
+                        angleChip("Vert.", rig.nativeTilt)
+                        angleChip("Roll", rig.roll)
+                    }
+                    .padding(.horizontal, 2)
+
+                    elementTable(rig,
+                                 detailed: detailedTables.contains(rig.id))
+
+                    if let bottomElevation = rig.bottomElevation {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.down.to.line")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(color)
+                            Text("Bottom elevation")
+                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Theme.textSecondary)
+                            Spacer(minLength: 6)
+                            Text("\(Format.number(bottomElevation)) m")
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(Theme.textPrimary)
                         }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(Theme.fillSubtle,
+                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
 
                     Button {
@@ -339,18 +371,6 @@ struct SpeakerListView: View {
                 .stroke(isSelected ? color.opacity(0.55) : Theme.stroke,
                         lineWidth: isSelected ? 1.4 : 1)
         )
-    }
-
-    private func coordinateChip(_ label: String, _ value: Double?) -> some View {
-        HStack(spacing: 3) {
-            Text(label)
-                .font(.system(size: 8.5, weight: .medium))
-                .foregroundStyle(Theme.textTertiary)
-            Text(Format.number(value))
-                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(1)
-        }
     }
 
     private func angleChip(_ label: String, _ value: Double?) -> some View {
@@ -439,6 +459,13 @@ struct SpeakerListView: View {
         if rigging.isSoundvisionStyle {
             var parts: [String] = []
             if let frame = rigging.frameModel { parts.append(frame) }
+            if let bar = rigging.barModel, !bar.isEmpty {
+                if let count = rigging.barCount, count > 1 {
+                    parts.append("\(bar) ×\(count)")
+                } else {
+                    parts.append(bar)
+                }
+            }
             if let hole = rigging.hole, !hole.isEmpty {
                 parts.append("Pin hole \(soundvisionHoleText(rigging))")
             }
@@ -462,6 +489,10 @@ struct SpeakerListView: View {
         if rigging.isSoundvisionStyle {
             var parts: [String] = []
             if let configuration = rigging.configuration { parts.append(configuration) }
+            let extraElements = extraRiggingElementModels(rigging)
+            if !extraElements.isEmpty {
+                parts.append("Also: " + extraElements.joined(separator: " · "))
+            }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
         }
 
@@ -473,10 +504,54 @@ struct SpeakerListView: View {
         return holes.isEmpty ? nil : holes.joined(separator: " · ")
     }
 
+    /// Secondary Soundvision rigging elements (an extra M-BUMP between
+    /// cabinets, KARA-PULLBACK, a second leading bar, ...) that are not
+    /// already represented by the primary frame/bar text.
+    private func extraRiggingElementModels(_ rigging: RiggingInfo) -> [String] {
+        guard let elements = rigging.elements, !elements.isEmpty else { return [] }
+        let l2Combined = rigging.frameModel?.uppercased() == "L2-BUMP"
+        // The primary element is the one `rigging_element_index` selected,
+        // not necessarily the first leading element in the list.
+        let primaryFrame = rigging.frameModel?.uppercased()
+        let primaryIndex = elements.firstIndex { element in
+            (element.precedingEnclosures ?? 0) == 0
+                && element.frameModel?.uppercased() == primaryFrame
+        } ?? elements.firstIndex { ($0.precedingEnclosures ?? 0) == 0 }
+        var seen = Set<String>()
+        var result: [String] = []
+        for (index, element) in elements.enumerated() {
+            let model = element.model.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !model.isEmpty else { continue }
+            let upper = model.uppercased()
+            let preceding = element.precedingEnclosures ?? 0
+            if preceding == 0 {
+                if index == primaryIndex { continue }
+                if l2Combined && (upper == "R1014" || upper == "R1048") { continue }
+            }
+            let key = "\(preceding):\(model)"
+            if seen.insert(key).inserted { result.append(model) }
+        }
+        return result
+    }
+
     private func soundvisionHoleText(_ rigging: RiggingInfo) -> String {
         guard let hole = rigging.hole, !hole.isEmpty else { return "—" }
         if let number = rigging.holeNumber { return "No. \(number)" }
         return hole
+    }
+
+    /// Coordinates shown in the detailed table.
+    /// ArrayCalc already stores source/native coordinates per cabinet.
+    /// SoundVision elements carry render-space positions (x width, y height,
+    /// z depth), which are converted to the source axis order
+    /// (X = -x, Y = depth, Z = height) to match the rig X/Y/Z chips.
+    private func detailedNativePosition(_ element: SpeakerElement) -> ScenePoint? {
+        if let nativePosition = element.nativePosition { return nativePosition }
+        guard let position = element.position else { return nil }
+        if project.format == .soundvision {
+            return ScenePoint(x: -position.x, y: position.z, z: position.y)
+        }
+        return position
     }
 
     private func elementTable(_ rig: Rig, detailed: Bool) -> some View {
@@ -505,26 +580,24 @@ struct SpeakerListView: View {
                     .foregroundStyle(Theme.textTertiary)
                 }
                 Spacer()
-                if !isSoundvision {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            if detailed {
-                                detailedTables.remove(rig.id)
-                            } else {
-                                detailedTables.insert(rig.id)
-                            }
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        if detailed {
+                            detailedTables.remove(rig.id)
+                        } else {
+                            detailedTables.insert(rig.id)
                         }
-                    } label: {
-                        HStack(spacing: 3) {
-                            Text(detailed ? "Summary" : "Details")
-                                .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                            Image(systemName: detailed ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 7, weight: .bold))
-                        }
-                        .foregroundStyle(Theme.accent)
                     }
-                    .buttonStyle(.plain)
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(detailed ? "Summary" : "Details")
+                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                        Image(systemName: detailed ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 7, weight: .bold))
+                    }
+                    .foregroundStyle(Theme.accent)
                 }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 2)
 
@@ -535,16 +608,14 @@ struct SpeakerListView: View {
                         tableCell("#", width: 24, header: true, alignment: .leading)
                         tableCell("Model", width: 68, header: true, alignment: .leading)
                         tableCell("Splay", width: 46, header: true)
-                        if isSoundvision {
-                            tableCell("Cumul.", width: 62, header: true)
-                        } else if detailed {
+                        if detailed {
                             tableCell("X", width: 52, header: true)
                             tableCell("Y", width: 52, header: true)
                             tableCell("Z", width: 52, header: true)
                             tableCell("Horiz.", width: 46, header: true)
                             tableCell("Vert.", width: 48, header: true)
                             tableCell("Roll", width: 54, header: true)
-                        } else {
+                        } else if !isSoundvision {
                             tableCell("Vert.", width: 52, header: true)
                         }
                         if showDelay {
@@ -552,6 +623,7 @@ struct SpeakerListView: View {
                             tableCell("Level", width: 50, header: true)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 6)
 
                     ForEach(rig.elements) { element in
@@ -563,16 +635,15 @@ struct SpeakerListView: View {
                             tableCell(element.model, width: 68, alignment: .leading)
                             tableCell(Format.angle(element.splay), width: 46)
 
-                            if isSoundvision {
-                                tableCell(Format.angle(element.cumulativeTilt), width: 62)
-                            } else if detailed {
-                                tableCell(Format.number(element.nativePosition?.x), width: 52)
-                                tableCell(Format.number(element.nativePosition?.y), width: 52)
-                                tableCell(Format.number(element.nativePosition?.z), width: 52)
+                            if detailed {
+                                let native = detailedNativePosition(element)
+                                tableCell(Format.number(native?.x), width: 52)
+                                tableCell(Format.number(native?.y), width: 52)
+                                tableCell(Format.number(native?.z), width: 52)
                                 tableCell(Format.angle(element.pan), width: 46)
                                 tableCell(Format.angle(element.nativeTilt), width: 48)
                                 tableCell(Format.angle(element.roll), width: 54)
-                            } else {
+                            } else if !isSoundvision {
                                 tableCell(Format.angle(element.nativeTilt), width: 52)
                             }
 
@@ -581,6 +652,7 @@ struct SpeakerListView: View {
                                 tableCell(Format.number(element.levelDB, digits: 1), width: 50)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 5)
                         .background(
                             element.index.isMultiple(of: 2)
@@ -590,6 +662,10 @@ struct SpeakerListView: View {
                         .opacity(element.muted ? 0.42 : 1)
                     }
                 }
+                // Compact SoundVision tables (# / Model / Splay) fit the
+                // card, so let the rows use the full width. Detailed tables
+                // keep their intrinsic width and scroll horizontally.
+                .modifier(TableFillWidth(enabled: isSoundvision && !detailed))
             }
             .padding(.horizontal, 2)
             .background(Theme.inset,
@@ -684,4 +760,17 @@ private enum ChainEdge {
     case first
     case middle
     case last
+}
+
+private struct TableFillWidth: ViewModifier {
+    let enabled: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content.containerRelativeFrame(.horizontal, alignment: .leading)
+        } else {
+            content
+        }
+    }
 }

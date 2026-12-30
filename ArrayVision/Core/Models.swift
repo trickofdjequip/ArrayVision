@@ -188,6 +188,9 @@ struct Rig: Codable, Identifiable, Sendable {
     var elements: [SpeakerElement]
     var notes: [String]
     var rigging: RiggingInfo?
+    /// Bottom elevation / lowest edge above the floor, metres. Stored from
+    /// ArrayCalc HeightLowestEdge or computed from Soundvision elements.
+    var bottomElevation: Double? = nil
 
     var speakerCount: Int { elements.count }
 
@@ -205,6 +208,28 @@ struct Rig: Codable, Identifiable, Sendable {
     }
 }
 
+/// One `rigging_element` child of a Soundvision cluster. A cluster may carry
+/// several (a bumper plus a pull-back bracket, or an L2 bar plus its bumper).
+/// The primary element is mirrored in `RiggingInfo`'s top-level fields.
+struct RiggingElementInfo: Codable, Hashable, Sendable {
+    /// Model string exactly as stored in the project (for example
+    /// `K2-BUMP_HoleA_1xK2-BAR_Inv` or `KARA-PULLBACK`).
+    var model: String
+    var configuration: String? = nil
+    var motorConfiguration: String? = nil
+    /// Child index inside `<elements>`.
+    var elementIndex: Int? = nil
+    /// Number of enclosures ordered before this rigging element. `0` means it
+    /// belongs to the top (flown) or base (stacked) stack.
+    var precedingEnclosures: Int? = nil
+    var frameModel: String? = nil
+    var hole: String? = nil
+    var framePosition: String? = nil
+    var inverted: Bool = false
+    var barModel: String? = nil
+    var barCount: Int? = nil
+}
+
 /// Bumper/flying-frame information. Soundvision stores it in the rigging
 /// element model string; ArrayCalc stores it in the FlyingFrames table.
 struct RiggingInfo: Codable, Hashable, Sendable {
@@ -215,7 +240,13 @@ struct RiggingInfo: Codable, Hashable, Sendable {
     var configuration: String? = nil
     var inverted: Bool = false
     var pickupHoles: [Double]? = nil
+    var barModel: String? = nil
     var barCount: Int? = nil
+    /// All rigging elements of the cluster in document order.
+    var elements: [RiggingElementInfo]? = nil
+    /// Pickup hole numbers in the project's original left/right order.
+    var motorPositions: [Double]? = nil
+    var motorConfiguration: String? = nil
 
     // ArrayCalc
     var frameName: String? = nil
@@ -232,11 +263,13 @@ struct RiggingInfo: Codable, Hashable, Sendable {
     var isEmpty: Bool {
         frameModel == nil && frameName == nil && hole == nil &&
         frameAngle == nil && frontHole == nil && rearHole == nil &&
-        (pickupHoles?.isEmpty ?? true)
+        (pickupHoles?.isEmpty ?? true) && barModel == nil &&
+        (elements?.isEmpty ?? true)
     }
 
     var isSoundvisionStyle: Bool {
-        frameModel != nil || hole != nil || configuration != nil
+        frameModel != nil || hole != nil || configuration != nil || barModel != nil ||
+        !(elements?.isEmpty ?? true)
     }
 
     var holeNumber: Int? {

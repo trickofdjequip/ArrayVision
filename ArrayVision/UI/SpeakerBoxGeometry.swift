@@ -19,6 +19,9 @@ enum SpeakerBoxGeometry {
         if let profile = size.profile, profile.count >= 3 {
             return makeProfile(size, profile)
         }
+        if let outline = size.outline, outline.count >= 3 {
+            return makeOutline(size, outline, origin: origin)
+        }
         if let plan = size.plan, plan.count >= 3 {
             return makePlan(size, plan, origin: origin)
         }
@@ -313,6 +316,79 @@ enum SpeakerBoxGeometry {
         let sideElement = SCNGeometryElement(indices: sideIndices,
                                              primitiveType: .triangles)
         return SCNGeometry(sources: sources, elements: [frontElement, sideElement])
+    }
+
+    /// Extrudes an asymmetric plan outline (x, depth) vertically.
+    private static func makeOutline(_ size: SpeakerBoxSize,
+                                    _ outline: [SpeakerBoxOutlinePoint],
+                                    origin: SpeakerBoxGeometryOrigin) -> SCNGeometry {
+        let yShift: Float
+        var zShift: Float = 0
+        switch origin {
+        case .center: yShift = 0
+        case .bottom: yShift = Float(size.frontHeight) / 2
+        case .top: yShift = -Float(size.frontHeight) / 2
+        case .rearTop:
+            yShift = -Float(size.frontHeight) / 2
+            zShift = Float(size.depth)
+        }
+        let halfH = Float(size.height) / 2
+        let points = outline.map { (x: Float($0.x), z: Float(-$0.depth)) }
+        let n = points.count
+
+        var vertices: [SCNVector3] = []
+        var normals: [SCNVector3] = []
+        var indices: [Int32] = []
+
+        func addTriangle(_ a: SCNVector3, _ b: SCNVector3, _ c: SCNVector3,
+                         normal: SCNVector3) {
+            let base = Int32(vertices.count)
+            for point in [a, b, c] {
+                vertices.append(SCNVector3(point.x, point.y + yShift, point.z + zShift))
+                normals.append(normal)
+            }
+            indices.append(contentsOf: [base, base + 1, base + 2])
+        }
+
+        // Top and bottom caps (fan triangulation; X12/X15 outline is convex).
+        for i in 1..<(n - 1) {
+            let a = points[0], b = points[i], c = points[i + 1]
+            addTriangle(SCNVector3(a.x, halfH, a.z),
+                        SCNVector3(b.x, halfH, b.z),
+                        SCNVector3(c.x, halfH, c.z),
+                        normal: SCNVector3(0, 1, 0))
+            addTriangle(SCNVector3(c.x, -halfH, c.z),
+                        SCNVector3(b.x, -halfH, b.z),
+                        SCNVector3(a.x, -halfH, a.z),
+                        normal: SCNVector3(0, -1, 0))
+        }
+
+        // Vertical perimeter walls, with outward normals from the centroid.
+        let centerX = points.reduce(Float(0)) { $0 + $1.x } / Float(n)
+        let centerZ = points.reduce(Float(0)) { $0 + $1.z } / Float(n)
+        for i in 0..<n {
+            let p1 = points[i]
+            let p2 = points[(i + 1) % n]
+            var nx = (p1.x + p2.x) / 2 - centerX
+            var nz = (p1.z + p2.z) / 2 - centerZ
+            let length = max(0.0001, sqrt(nx * nx + nz * nz))
+            nx /= length
+            nz /= length
+            let normal = SCNVector3(nx, 0, nz)
+            addTriangle(SCNVector3(p1.x, -halfH, p1.z),
+                        SCNVector3(p2.x, -halfH, p2.z),
+                        SCNVector3(p2.x, halfH, p2.z),
+                        normal: normal)
+            addTriangle(SCNVector3(p1.x, -halfH, p1.z),
+                        SCNVector3(p2.x, halfH, p2.z),
+                        SCNVector3(p1.x, halfH, p1.z),
+                        normal: normal)
+        }
+
+        let sources = [SCNGeometrySource(vertices: vertices),
+                       SCNGeometrySource(normals: normals)]
+        let element = SCNGeometryElement(indices: indices, primitiveType: .triangles)
+        return SCNGeometry(sources: sources, elements: [element])
     }
 
 }

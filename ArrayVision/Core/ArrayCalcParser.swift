@@ -234,7 +234,10 @@ struct ArrayCalcParser {
                     for other in cabinets where other.id != cabinet.id {
                         let rise = cabinet.z - other.z
                         let horizontal = hypot(cabinet.x - other.x, cabinet.y - other.y)
-                        if abs(rise - offset.rise) <= 0.06,
+                        // Any cabinet above the base in the same column can
+                        // carry the rear-bottom connection point (3-high
+                        // stacks have the top cabinet at 2× the body pitch).
+                        if rise > 0.1,
                            abs(horizontal - offset.depth) <= 0.06 {
                             stackedPartners[cabinet.id] = (offset.depth, offset.bottom)
                             break
@@ -303,9 +306,6 @@ struct ArrayCalcParser {
             if let dispersion = group.nominalDispersion, dispersion > 0.0001 {
                 notes.append("Nominal dispersion: \(Format.number(dispersion))°")
             }
-            if let lowest = group.lowestEdge, lowest > 0.0001 {
-                notes.append("Lower edge: \(Format.number(lowest)) m")
-            }
             if let delay = group.relativeDelay, abs(delay) > 0.0001 {
                 notes.append("Relative delay: \(Format.number(delay * 1000)) ms")
             }
@@ -344,7 +344,8 @@ struct ArrayCalcParser {
                             colorIndex: colorIndex,
                             elements: elements,
                             notes: notes,
-                            rigging: rigging))
+                            rigging: rigging,
+                            bottomElevation: group.lowestEdge))
         }
 
         // MARK: Venue objects

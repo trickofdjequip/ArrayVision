@@ -27,6 +27,7 @@
 		DBD393685F7C95EA29BD0D2F /* RiggingFrameDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 750D9F5A94C81B00A621F699 /* RiggingFrameDatabase.swift */; };
 		DF64D89F2DA1C4C476226302 /* ProjectListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07D7C94DE46B802572EC3E6E /* ProjectListView.swift */; };
 		E091075FCF4FBEB5EBCBD86E /* SoundvisionParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68E28A229A2FE7730EAE7CD9 /* SoundvisionParser.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* SoundVisionMeshDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* SoundVisionMeshDatabase.swift */; };
 		E0CD0B19A41652F72F45DD8E /* Scene3DTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB6A0765479E305F06E952CA /* Scene3DTab.swift */; };
 		F67F5AA6BED237372AF4CED0 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 683DCE84C7DE5105C48F2F86 /* SmokeTests.swift */; };
 		F94C583B97154987EA910EC5 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 827260BEAFF5372915CBDD91 /* Models.swift */; };
@@ -54,6 +55,7 @@
 		6789026D669D6E763B084A7B /* XMLNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XMLNode.swift; sourceTree = "<group>"; };
 		683DCE84C7DE5105C48F2F86 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
 		68E28A229A2FE7730EAE7CD9 /* SoundvisionParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundvisionParser.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5D /* SoundVisionMeshDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundVisionMeshDatabase.swift; sourceTree = "<group>"; };
 		693598A78701FDD60477FBC3 /* SpeakerBoxDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakerBoxDatabase.swift; sourceTree = "<group>"; };
 		726B6DF4D90E67D0B70CF4EB /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		750D9F5A94C81B00A621F699 /* RiggingFrameDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RiggingFrameDatabase.swift; sourceTree = "<group>"; };
@@ -165,6 +167,7 @@
 				793DE11BF61D75352D99B542 /* ProjectStore.swift */,
 				750D9F5A94C81B00A621F699 /* RiggingFrameDatabase.swift */,
 				68E28A229A2FE7730EAE7CD9 /* SoundvisionParser.swift */,
+				A1B2C3D4E5F60718293A4B5D /* SoundVisionMeshDatabase.swift */,
 				693598A78701FDD60477FBC3 /* SpeakerBoxDatabase.swift */,
 				638DE9D4EDF35B9E67E68981 /* UpdateChecker.swift */,
 				6789026D669D6E763B084A7B /* XMLNode.swift */,
@@ -290,6 +293,7 @@
 				E0CD0B19A41652F72F45DD8E /* Scene3DTab.swift in Sources */,
 				36CF3B3AD588362F0867E857 /* Scene3DView.swift in Sources */,
 				E091075FCF4FBEB5EBCBD86E /* SoundvisionParser.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* SoundVisionMeshDatabase.swift in Sources */,
 				63A589983ED78B995CAC45E8 /* SpeakerBoxDatabase.swift in Sources */,
 				531DC0C60957A0439696391A /* SpeakerBoxGeometry.swift in Sources */,
 				3291D965548300CB1D7AAC6A /* SpeakerListView.swift in Sources */,
@@ -365,7 +369,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -380,7 +384,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1.4;
+				MARKETING_VERSION = 1.1.5;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -429,7 +433,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -450,7 +454,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1.4;
+				MARKETING_VERSION = 1.1.5;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

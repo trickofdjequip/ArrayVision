@@ -35,6 +35,7 @@ struct ProjectDetailView: View {
 
     @State private var selectedTab: DetailTab = .scene
     @State private var selectedRigID: String?
+    @State private var dataRequest: RigFocus?
     @State private var focus: RigFocus?
     @State private var isExporting = false
     @State private var exportError: String?
@@ -156,6 +157,7 @@ struct ProjectDetailView: View {
                        focus: $focus,
                        onShowData: { rig in
                            selectedRigID = rig.id
+                           dataRequest = RigFocus(rigID: rig.id)
                            withAnimation(.easeInOut(duration: 0.18)) {
                                selectedTab = .speakers
                            }
@@ -163,6 +165,7 @@ struct ProjectDetailView: View {
         case .speakers:
             SpeakerListView(project: project,
                             selectedRigID: $selectedRigID,
+                            dataRequest: $dataRequest,
                             onShowIn3D: { rig in
                                 selectedRigID = rig.id
                                 focus = RigFocus(rigID: rig.id)

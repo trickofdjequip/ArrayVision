@@ -10,6 +10,8 @@ swiftc -O -o "$OUT" \
   ArrayVision/Core/SoundvisionParser.swift \
   ArrayVision/Core/ArrayCalcParser.swift \
   ArrayVision/Core/SpeakerBoxDatabase.swift \
+  ArrayVision/Core/RiggingFrameDatabase.swift \
+  ArrayVision/Core/SoundVisionMeshDatabase.swift \
   ArrayVision/Core/CSVExport.swift \
   Tools/ParseCheck/main.swift \
   -lsqlite3
